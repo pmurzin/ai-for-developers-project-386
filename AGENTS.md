@@ -1,0 +1,47 @@
+# AGENTS.md
+
+Продуктовые требования и целевой дизайн — в [README.md](README.md), процесс разработки и все правила — в [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Команды
+
+Все команды выполняются через mise из корня репозитория.
+
+```bash
+mise install           # инструменты из mise.toml + Git-хуки
+mise run setup         # npm ci
+mise run dev           # API :8080 и Vite :5173 как daemons
+
+mise run check         # обязательная агрегатная проверка перед завершением задачи
+mise run test          # go test ./... + Vitest
+mise run lint          # golangci-lint + oxlint + arbitre
+mise run format:check  # golangci-lint fmt --diff + oxfmt --check
+mise run typecheck     # tsc -b
+mise run build         # Vite build + go build -o bin/server
+mise run fix           # автоисправления через hk; проверяйте git diff
+
+mise run api:generate  # TypeSpec → OpenAPI → Go (ogen) + TypeScript SDK
+mise run api:check     # перегенерация + ошибка при diff или untracked-файлах
+mise run docker:smoke  # сборка образа и smoke-тест контейнера
+```
+
+Dev-процессы: `mise daemons status`, `mise daemons logs api`, `mise daemons logs web`, `mise daemons stop`.
+
+## Структура
+
+- `api/*.tsp` — единственный источник правды по API (TypeSpec); сейчас в контракте только `GET /healthz`.
+- `openapi/openapi.yaml` — сгенерированная OpenAPI-спецификация.
+- `internal/api/generated/` — сгенерированный ogen-сервер; `internal/api/handlers/` — реализация `api.Handler`.
+- `internal/app/` — сборка `http.ServeMux`, статика, SPA-fallback и smoke-тесты.
+- `cmd/server/main.go` — точка входа; `internal/web/` — `//go:embed all:dist` для статики.
+- `web/src/` — React + TypeScript + Vite + Mantine; `web/src/api/generated/` — сгенерированный hey-api SDK.
+- `mise.toml` / `mise.lock` — инструменты, daemons и задачи; `hk.pkl` — Git-хуки; `.github/workflows/ci.yml` — CI.
+- Бизнес-эндпоинты, слоты и in-memory хранилище из README — следующие шаги, а не текущий каркас.
+
+## Правила
+
+- Не редактируйте вручную `openapi/openapi.yaml`, `internal/api/generated/**` и `web/src/api/generated/**`: меняйте `api/*.tsp` и запускайте `mise run api:generate`. Сгенерированные файлы коммитятся вместе с контрактом.
+- Бизнес-эндпоинты версионируются в `/api/v1/...`; параметры слотов и формат ошибок описаны в README.
+- Коммиты — Conventional Commits: `<type>(<scope>): <описание>`, типы `build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test`. Правило проверяет `commit-msg` hook.
+- `pre-commit` запускает быстрые проверки `hk`, `pre-push` — `mise run check`; аварийный обход — `HK=0 git commit ...` только в исключительных случаях.
+- Не изменяйте `.github/workflows/hexlet-check.yml` и не переименовывайте репозиторий.
+- Перед коммитом должен проходить `mise run check`; если меняли контракт — дополнительно `mise run api:check`.

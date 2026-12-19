@@ -6,6 +6,8 @@
 
 Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
 
+> **Статус:** репозиторий содержит каркас приложения: Go-сервер со встроенным React/Mantine-фронтендом, контракт TypeSpec с `GET /healthz`, сквозную генерацию OpenAPI/Go/TypeScript SDK, тесты, линтеры, mise, hk и CI. Бизнес-эндпоинты ниже — целевой дизайн, который добавляется следующими шагами.
+
 ## О проекте
 
 В приложении один заранее заданный владелец календаря. Он создаёт типы встреч и смотрит список предстоящих звонков. Гость заходит без регистрации, выбирает тип встречи, открывает календарь на ближайшие 14 дней и бронирует свободный слот.
@@ -103,18 +105,21 @@
 
 | Слой | Технологии |
 |---|---|
-| Бэкенд | Go 1.24+, `ogen` |
-| Контракт | TypeSpec, OpenAPI 3.0.x |
-| Фронтенд | TypeScript, Vite, `@hey-api/openapi-ts` |
+| Бэкенд | Go 1.27, `net/http`, `ogen` 1.27 |
+| Контракт | TypeSpec 1.19, OpenAPI 3.0.x |
+| Фронтенд | React 19, TypeScript 6, Vite 8, Mantine 9, `@hey-api/openapi-ts` 0.99 |
+| Инструменты | mise, hk, golangci-lint, oxlint, oxfmt, arbitre |
 | Хранение | В памяти процесса |
 | Контейнеризация | Docker, Docker Compose |
-| Тесты | `go test`, `go test -race`, contract- и integration-тесты |
+| Тесты | `go test`, Vitest, `go test -race`, contract- и integration-тесты |
 
 Почему такой набор:
 
 - **TypeSpec** позволяет описать API один раз и получить OpenAPI.
 - **ogen** генерирует из OpenAPI серверные типы, валидацию, роутер и интерфейс `Handler`, поэтому бэкенд не расходится с контрактом.
 - **hey-api** генерирует типизированный TypeScript SDK и модели, поэтому во фронтенде нет рукописных API-типов.
+- **Mantine** даёт готовые компоненты для календаря, форм и модалок, а React — предсказуемую экосистему для них.
+- **mise** фиксирует версии инструментов, запускает задачи, хуки и dev-серверы одинаково локально и в CI.
 - **Docker** даёт воспроизводимый запуск одной командой без установки Go и Node на машине.
 
 ## API
@@ -224,26 +229,32 @@ openapi/openapi.yaml
 ### Команды генерации
 
 ```bash
-# Установить зависимости
-npm ci
+# Установить инструменты и зависимости
+mise install
+mise run setup
 
 # TypeSpec → OpenAPI
-npm run api:openapi
+mise run api:openapi
 
 # OpenAPI → TypeScript SDK
-npm run api:client
+mise run api:client
 
-# OpenAPI → Go-сервер
-go generate ./...
+# Всё сразу: TypeSpec → OpenAPI → Go-сервер и TypeScript SDK
+mise run api:generate
 
-# Всё сразу
-npm run api:generate && go generate ./...
+# Проверить, что сгенерированные файлы совпадают с контрактом
+mise run api:check
 ```
+
+Сейчас в контракте описан только `GET /healthz`: этого достаточно, чтобы проверить всю цепочку генерации. Бизнес-эндпоинты из таблицы выше добавляются в `api/*.tsp` вместе с реализацией.
 
 ## Архитектура и структура проекта
 
 ```text
 .
+├── .github/workflows/
+│   ├── ci.yml                # mise run check и Docker smoke на каждый push
+│   └── hexlet-check.yml      # автоматические тесты Хекслета, не изменяется
 ├── api/                      # TypeSpec-контракт
 ├── openapi/
 │   └── openapi.yaml          # сгенерированная OpenAPI-спецификация
@@ -254,30 +265,38 @@ npm run api:generate && go generate ./...
 │   ├── api/
 │   │   ├── generated/        # код, сгенерированный ogen
 │   │   └── handlers/         # реализация Handler
-│   ├── domain/               # доменные модели и правила
-│   ├── slots/                # генерация слотов
-│   ├── store/                # in-memory хранилище и блокировки
-│   └── web/                  # встроенная статика фронтенда
+│   ├── app/                  # сборка HTTP-сервера, статика, smoke-тесты
+│   ├── web/                  # встроенная статика фронтенда
+│   ├── domain/               # доменные модели и правила (по мере реализации)
+│   ├── slots/                # генерация слотов (по мере реализации)
+│   └── store/                # in-memory хранилище (по мере реализации)
 ├── web/
 │   ├── src/
-│   │   └── api/generated/    # SDK, сгенерированный hey-api
-│   ├── index.html
+│   │   ├── api/generated/    # SDK, сгенерированный hey-api
+│   │   └── App.tsx           # каркас React + Mantine
+│   ├── vite.config.ts
 │   └── package.json
+├── .golangci.yml
 ├── Dockerfile
 ├── compose.yaml
 ├── ogen.yaml
 ├── openapi-ts.config.ts
 ├── package.json
 ├── go.mod
+├── mise.toml / mise.lock
+├── hk.pkl
+├── CONTRIBUTING.md
+├── AGENTS.md
 └── README.md
 ```
 
 Ключевые решения:
 
-- Ogen-сервер монтируется в общий `http.ServeMux`; статика и SPA-fallback обслуживаются отдельно.
+- Ogen-сервер смонтирован в общий `http.ServeMux`; статика и SPA-fallback обслуживаются отдельно.
 - Фронтенд встраивается в Go-бинарник через `//go:embed`.
-- Все записи в хранилище идут через мьютекс, поэтому проверка конфликтов и вставка брони атомарны.
+- Все записи в будущем хранилище будут идти через мьютекс, поэтому проверка конфликтов и вставка брони атомарны.
 - Владелец, таймзона, рабочие часы и шаг слотов заданы в контракте и не настраиваются через переменные окружения.
+- Сгенерированные файлы коммитятся; `api:check` в `mise run check` не даёт им разойтись с контрактом.
 
 ## Быстрый старт
 
@@ -299,8 +318,9 @@ docker run --rm -p 8080:8080 booking-calendar
 После запуска:
 
 - приложение — http://localhost:8080
-- Swagger UI — http://localhost:8080/docs
 - healthcheck — http://localhost:8080/healthz
+
+Swagger UI на `/docs` и бизнес-эндпоинты появятся вместе с реализацией API; сейчас в каркасе доступны `/` и `/healthz`.
 
 Остановить:
 
@@ -310,26 +330,36 @@ docker compose down
 
 ### Локальная разработка
 
-Требования:
-
-- Go 1.24+
-- Node.js 22+
-- npm
+Требуется только [mise](https://mise.jdx.dev/): Go, Node.js, hk, линтеры и остальные инструменты он установит в зафиксированных версиях.
 
 ```bash
-npm ci
-npm run api:generate
-go generate ./...
-go run ./cmd/server
+mise install
+mise run setup
+mise run dev
 ```
 
-Фронтенд в режиме разработки:
+`mise run dev` поднимает два daemon-процесса:
+
+- API — http://localhost:8080 (Go, `PORT=8080`);
+- фронтенд — http://localhost:5173 (Vite; проксирует `/api` и `/healthz` на `http://localhost:8080`).
+
+В production статика отдаётся тем же Go-сервером. Управление процессами:
 
 ```bash
-npm run dev -w web
+mise daemons status
+mise daemons logs api
+mise daemons logs web
+mise daemons stop
 ```
 
-Vite проксирует `/api` на `http://localhost:8080`. В production статика отдаётся тем же Go-сервером.
+Проверки перед коммитом:
+
+```bash
+mise run check     # генерация, линтеры, формат, типы, сборка и smoke-тесты
+mise run fix       # автоисправления через hk
+```
+
+Подробнее о командах, хуках и соглашениях — в [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Переменные окружения
 
@@ -344,9 +374,11 @@ Vite проксирует `/api` на `http://localhost:8080`. В production с�
 
 Образ собирается в несколько этапов:
 
-1. `node:22-alpine` — установка зависимостей, генерация OpenAPI и TypeScript SDK, сборка фронтенда.
-2. `golang:1.24-alpine` — генерация ogen и сборка статического Go-бинарника.
-3. `alpine` — минимальный runtime с non-root пользователем, бинарником и встроенной статикой.
+1. `node:26.14.0-alpine` — установка зависимостей и сборка фронтенда.
+2. `golang:1.27.5-alpine` — сборка статического Go-бинарника со встроенной статикой.
+3. `alpine:3.25.1` — минимальный runtime с non-root пользователем, бинарником и healthcheck.
+
+Сгенерированные TypeSpec/OpenAPI/ogen/hey-api артефакты коммитятся в репозиторий и проверяются в CI, поэтому внутри Docker-сборки генерация не запускается.
 
 Особенности:
 
@@ -359,44 +391,59 @@ Vite проксирует `/api` на `http://localhost:8080`. В production с�
 Проверка образа:
 
 ```bash
+mise run docker:smoke
+```
+
+Команда собирает образ, запускает контейнер на свободном локальном порту, проверяет `GET /healthz` и наличие SPA на `/`, затем останавливает контейнер. Вручную:
+
+```bash
 docker build -t booking-calendar .
 docker run -d --name booking-calendar -p 8080:8080 booking-calendar
 curl -fsS http://localhost:8080/healthz
-curl -fsS http://localhost:8080/api/v1/meeting-types
+curl -fsS http://localhost:8080/ | grep 'id="root"'
 docker rm -f booking-calendar
 ```
 
-## Тесты
+## Тесты и проверки
 
 ```bash
-# Unit- и integration-тесты
-go test ./...
+# Одна агрегатная проверка: api:check, линтеры, формат, типы, сборка и smoke-тесты
+mise run check
 
-# Проверка гонок, включая одновременное бронирование одного слота
-go test -race ./...
-
-# Проверка, что сгенерированные артефакты актуальны
-npm run api:check
+# По отдельности
+mise run api:check
+mise run lint
+mise run format:check
+mise run typecheck
+mise run test
+mise run build
 ```
 
-Что покрывается:
+Сейчас каркас проверяется smoke-тестами:
 
-- Генерация слотов: рабочие дни, выходные, границы 09:00–17:00, окно 14 дней, прошедшее время.
-- Пересечения: полное, частичное, разные типы встреч, смежные интервалы.
-- Валидация: длительность, формат даты, поля гостя, старт вне сетки.
-- Integration: создать тип → получить слоты → забронировать → увидеть бронь у владельца.
-- Конкурентность: параллельные `POST /api/v1/bookings` на один слот — ровно один `201`, остальные `409`.
-- Contract: запросы и ответы соответствуют OpenAPI; генерация не даёт diff.
-- Docker smoke: образ собирается, контейнер отвечает на `/healthz`.
+- Go: `httptest` поднимает приложение, проверяет `GET /healthz` (`200` и `{"status":"ok"}`) и SPA-fallback.
+- Фронтенд: Vitest + Testing Library рендерят `App` в `MantineProvider`.
+- Генерация: `api:check` заново собирает OpenAPI, Go-сервер и TypeScript SDK и падает при расхождении с закоммиченными файлами.
 
-## CI
+По мере реализации добавляются тесты генерации слотов, пересечений, валидации, integration- и contract-тесты, конкурентное бронирование под `go test -race`.
 
-На каждый коммит запускаются:
+## CI и Git-хуки
 
-- автоматические тесты Хекслета — `.github/workflows/hexlet-check.yml`;
-- сборка, тесты и `go test -race`;
-- проверка актуальности сгенерированных OpenAPI, Go- и TypeScript-артефактов;
-- сборка Docker-образа и smoke-тест контейнера.
+`.github/workflows/ci.yml` запускается на каждый push:
+
+- job `check` устанавливает инструменты через `mise-action`, выполняет `npm ci` и `mise run check`;
+- job `docker` собирает образ и выполняет `mise run docker:smoke`;
+- action-ы закреплены по полным SHA.
+
+`.github/workflows/hexlet-check.yml` не изменяется и продолжает запускать автоматические тесты Хекслета.
+
+Git-хуки настраиваются через `hk` (устанавливается автоматически при `mise install`):
+
+- `pre-commit` — быстрые проверки изменённых файлов (пробелы, переводы строк, Go/TS линтеры и форматтеры, workflow-линтер);
+- `commit-msg` — проверка Conventional Commits;
+- `pre-push` — полный `mise run check`.
+
+Правила коммитов и разработки: [CONTRIBUTING.md](CONTRIBUTING.md). Краткая инструкция для агентов: [AGENTS.md](AGENTS.md).
 
 ## Демо
 

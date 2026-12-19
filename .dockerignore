@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+web/node_modules
+web/dist
+internal/web/dist
+bin
+coverage
+.vitest
+.DS_Store
+mise.local.toml

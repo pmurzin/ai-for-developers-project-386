@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+web/node_modules/
+
+# Build output
+web/dist/
+internal/web/dist/*
+!internal/web/dist/.gitkeep
+bin/
+
+# Tests and coverage
+coverage/
+.vitest/
+*.tsbuildinfo
+
+# Local env
+.env
+.env.*
+!.env.example
+mise.local.toml
+
+# OS
+.DS_Store

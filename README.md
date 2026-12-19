@@ -341,7 +341,7 @@ mise run dev
 `mise run dev` поднимает два daemon-процесса:
 
 - API — http://localhost:8080 (Go, `PORT=8080`);
-- фронтенд — http://localhost:5173 (Vite; проксирует `/api` и `/healthz` на `http://localhost:8080`).
+- фронтенд — http://127.0.0.1:5173 (Vite; проксирует `/api` и `/healthz` на `http://127.0.0.1:8080`).
 
 В production статика отдаётся тем же Go-сервером. Управление процессами:
 

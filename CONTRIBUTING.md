@@ -28,7 +28,7 @@ mise daemons logs web
 mise daemons stop
 ```
 
-Vite проксирует `/api` и `/healthz` на `http://localhost:8080`. В production статику отдаёт Go-сервер, собранный с `//go:embed`.
+Vite проксирует `/api` и `/healthz` на `http://127.0.0.1:8080`. В production статику отдаёт Go-сервер, собранный с `//go:embed`.
 
 ## Команды
 

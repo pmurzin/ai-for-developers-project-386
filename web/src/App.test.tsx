@@ -18,6 +18,10 @@ afterEach(() => {
   document.title = "";
 });
 
+function expectHomeLink() {
+  expect(screen.getByRole("link", { name: "На главную" })).toHaveAttribute("href", "/");
+}
+
 describe("App", () => {
   it("renders the landing page at /", () => {
     renderAt("/");
@@ -50,7 +54,7 @@ describe("App", () => {
 
     expect(screen.getByRole("heading", { level: 1, name: "Запись на звонок" })).toBeInTheDocument();
     expect(screen.getByText("Страница записи скоро появится")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "На главную" })).toHaveAttribute("href", "/");
+    expectHomeLink();
     expect(document.title).toBe("Запись на звонок — Календарь звонков");
   });
 
@@ -61,7 +65,7 @@ describe("App", () => {
       screen.getByRole("heading", { level: 1, name: "Кабинет организатора" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Кабинет организатора скоро появится")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "На главную" })).toHaveAttribute("href", "/");
+    expectHomeLink();
     expect(document.title).toBe("Кабинет организатора — Календарь звонков");
   });
 
@@ -71,7 +75,7 @@ describe("App", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Страница не найдена" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "На главную" })).toHaveAttribute("href", "/");
+    expectHomeLink();
     expect(document.title).toBe("Страница не найдена — Календарь звонков");
   });
 });

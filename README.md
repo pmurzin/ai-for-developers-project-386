@@ -6,7 +6,7 @@
 
 Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
 
-> **Статус:** реализован срез «Бронирование и предстоящие встречи»: Go-сервер со встроенным React/Mantine-фронтендом, `GET /healthz`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST|GET /api/v1/bookings`, создание типа встречи в кабинете `/organizer`, список типов, вкладка «Предстоящие встречи» и пустые состояния, мастер `/book` из шагов «Тип встречи» → «Дата и время» → «Данные гостя» → «Подтверждение» с выбором слота в 14-дневном окне UTC и обработкой конфликта `409`, сквозная генерация OpenAPI/Go/TypeScript SDK, тесты, линтеры, mise, hk и CI. `/docs` со Swagger UI и демо из описания ниже — целевой дизайн следующих шагов.
+> **Статус:** реализован полный функционал MVP: Go-сервер со встроенным React/Mantine-фронтендом, `GET /healthz`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST|GET /api/v1/bookings`, кабинет организатора `/organizer` с созданием типов встреч и вкладкой «Предстоящие встречи», мастер `/book` из шагов «Тип встречи» → «Дата и время» → «Данные гостя» → «Подтверждение» с выбором слота в 14-дневном окне UTC, пустыми состояниями и обработкой конфликта `409`, Swagger UI на `/docs` и `/openapi.yaml` из встроенной копии спецификации, сквозная генерация OpenAPI/Go/TypeScript SDK, тесты, линтеры, mise, hk, CI и демо-запись.
 
 ## О проекте
 
@@ -16,7 +16,7 @@
 
 ## Главная страница
 
-По адресу `/` открывается главная страница: она рассказывает о сервисе, показывает три шага работы и ведёт гостя кнопкой «Записаться на звонок» на `/book`, а организатора — ссылкой «Я организатор» на `/organizer`. Сейчас `/book` показывает мастер из четырёх шагов — «Тип встречи», «Дата и время», «Данные гостя» и «Подтверждение» (или пустое состояние, если типов встреч нет), `/organizer` — кабинет с вкладками «Типы встреч» и «Предстоящие встречи», списком типов, модальной формой создания и таблицей предстоящих записей, а остальные неизвестные пути показывают «Страница не найдена».
+По адресу `/` открывается главная страница: она рассказывает о сервисе, показывает три шага работы и ведёт гостя кнопкой «Записаться на звонок» на `/book`, а организатора — ссылкой «Я организатор» на `/organizer`. На `/book` показывается мастер из четырёх шагов — «Тип встречи», «Дата и время», «Данные гостя» и «Подтверждение» — с каноническими пустыми состояниями, если типов встреч нет, на выбранный тип нет слотов во всём 14-дневном окне или пуст выбранный рабочий день. `/organizer` — кабинет с вкладками «Типы встреч» и «Предстоящие встречи», списком типов, модальной формой создания и таблицей предстоящих записей, а остальные неизвестные пути показывают «Страница не найдена».
 
 ## Сценарии
 
@@ -149,8 +149,9 @@
 | `GET` | `/api/v1/bookings?upcoming=true` | Предстоящие брони организатора |
 | `GET` | `/healthz` | Проверка живости |
 | `GET` | `/docs` | Swagger UI |
+| `GET` | `/openapi.yaml` | Встроенная OpenAPI-спецификация |
 
-Сейчас реализованы `GET /healthz`, `GET /api/v1/organizer`, `GET /api/v1/meeting-types`, `POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST /api/v1/bookings` и `GET /api/v1/bookings`; `GET /docs` — следующий шаг.
+`GET /docs` отдаёт статическую страницу Swagger UI с CDN, а `GET /openapi.yaml` — закоммиченную спецификацию `openapi/openapi.yaml` из встроенной в бинарник копии (`openapi/embed.go`). Оба адреса обслуживаются приложением, не входят в TypeSpec и находятся вне версии API. Любой `/api/*` вне контракта, включая неподдерживаемый метод, возвращает JSON `404 NOT_FOUND`.
 
 Параметры `from` и `to` в запросе слотов необязательны. Сервер в любом случае ограничивает диапазон 14-дневным окном.
 
@@ -269,7 +270,7 @@ mise run api:generate
 mise run api:check
 ```
 
-Сейчас в контракте описаны `GET /healthz`, `GET /api/v1/organizer`, `GET /api/v1/meeting-types`, `POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST /api/v1/bookings` и `GET /api/v1/bookings`.
+В контракте описаны `GET /healthz`, `GET /api/v1/organizer`, `GET /api/v1/meeting-types`, `POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST /api/v1/bookings` и `GET /api/v1/bookings`. Служебные `/docs` и `/openapi.yaml` в TypeSpec не входят: `/docs` — статическая страница, `/openapi.yaml` отдаётся из embed-копии сгенерированной спецификации.
 
 ## Архитектура и структура проекта
 
@@ -280,6 +281,7 @@ mise run api:check
 │   └── hexlet-check.yml      # автоматические тесты Хекслета, не изменяется
 ├── api/                      # TypeSpec-контракт
 ├── openapi/
+│   ├── embed.go              # //go:embed openapi.yaml для /openapi.yaml
 │   └── openapi.yaml          # сгенерированная OpenAPI-спецификация
 ├── cmd/
 │   └── server/
@@ -288,7 +290,7 @@ mise run api:check
 │   ├── api/
 │   │   ├── generated/        # код, сгенерированный ogen
 │   │   └── handlers/         # реализация Handler
-│   ├── app/                  # сборка HTTP-сервера, статика, integration-тесты
+│   ├── app/                  # сборка HTTP-сервера, статика, /docs, /openapi.yaml, integration-тесты
 │   ├── web/                  # встроенная статика фронтенда
 │   ├── domain/               # доменные модели, параметры календаря, часы и валидация
 │   ├── slots/                # сетка слотов, окно записи и доступность
@@ -312,7 +314,8 @@ mise run api:check
 ├── GLOSSARY.md               # глоссарий доменных терминов
 ├── docs/
 │   ├── agents/               # инструкции для агентов
-│   └── adr/                  # архитектурные решения
+│   ├── adr/                  # архитектурные решения
+│   └── demo.cast             # демо-запись asciinema v2
 ├── CONTRIBUTING.md
 ├── AGENTS.md
 └── README.md
@@ -347,8 +350,10 @@ docker run --rm -p 8080:8080 booking-calendar
 
 - приложение — http://localhost:8080
 - healthcheck — http://localhost:8080/healthz
+- Swagger UI — http://localhost:8080/docs
+- OpenAPI-спецификация — http://localhost:8080/openapi.yaml
 
-Swagger UI на `/docs` появится на следующем шаге; сейчас доступны главная страница `/`, `/book`, кабинет организатора `/organizer`, `/healthz`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots` и `POST|GET /api/v1/bookings`.
+Доступны главная страница `/`, страница записи `/book`, кабинет организатора `/organizer`, `/healthz`, `/docs`, `/openapi.yaml`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots` и `POST|GET /api/v1/bookings`.
 
 Остановить:
 
@@ -369,7 +374,7 @@ mise run dev
 `mise run dev` поднимает два daemon-процесса:
 
 - API — http://localhost:8080 (Go, `PORT=8080`);
-- фронтенд — http://127.0.0.1:5173 (Vite; проксирует `/api` и `/healthz` на `http://127.0.0.1:8080`).
+- фронтенд — http://127.0.0.1:5173 (Vite; проксирует `/api`, `/docs`, `/openapi.yaml` и `/healthz` на `http://127.0.0.1:8080`).
 
 В production статика отдаётся тем же Go-сервером. Управление процессами:
 
@@ -422,13 +427,15 @@ mise run fix       # автоисправления через hk
 mise run docker:smoke
 ```
 
-Команда собирает образ, запускает контейнер на свободном локальном порту, проверяет `GET /healthz` и наличие SPA на `/`, затем останавливает контейнер. Вручную:
+Команда собирает образ, запускает контейнер на свободном локальном порту, проверяет `GET /healthz`, наличие SPA на `/`, Swagger UI на `/docs` и спецификацию на `/openapi.yaml`, затем останавливает контейнер. Вручную:
 
 ```bash
 docker build -t booking-calendar .
 docker run -d --name booking-calendar -p 8080:8080 booking-calendar
 curl -fsS http://localhost:8080/healthz
 curl -fsS http://localhost:8080/ | grep 'id="root"'
+curl -fsS http://localhost:8080/docs | grep SwaggerUIBundle
+curl -fsS http://localhost:8080/openapi.yaml | grep 'openapi:'
 docker rm -f booking-calendar
 ```
 
@@ -449,11 +456,9 @@ mise run build
 
 Сейчас проверяются:
 
-- Go: integration-тесты через `httptest` и сгенерированный ogen-клиент — `GET /healthz`, профиль организатора (совпадает с `DefaultCalendarParams`), `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots` (сетка, длительности, `from`/`to` и обрезка окна, таксономия ошибок), `POST|GET /api/v1/bookings` (сквозной сценарий, валидация гостя и слота, конфликты, включая частичное пересечение разных типов, фильтр `upcoming` и сортировка, атомарность и race-тест на 32 горутины), JSON `404 NOT_FOUND` вне контракта и SPA-fallback; табличные тесты доменной валидации, сетки слотов, пересечений и диапазона дат; `go test -race ./...`.
-- Фронтенд: Vitest + Testing Library рендерят `App` в `MemoryRouter` + `MantineProvider` с моками сгенерированного SDK и проверяют главную страницу, `/book` (мастер из четырёх шагов, disabled-переходы, выходные, загрузка и выбор слотов, сводка и inline-валидация данных гостя, подтверждение и сброс мастера, `409`/протухший слот с перезапросом слотов и сохранением данных, ошибки API), кабинет `/organizer` (вкладки, создание типа, inline-валидацию, порядок списка, таблица предстоящих встреч с сортировкой и Badge, пустые состояния и ошибки загрузки, параметры календаря из профиля), страницу «Страница не найдена» и заголовки вкладок.
+- Go: integration-тесты через `httptest` и сгенерированный ogen-клиент — `GET /healthz`, профиль организатора (совпадает с `DefaultCalendarParams`), `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots` (сетка, длительности, `from`/`to` и обрезка окна, таксономия ошибок), `POST|GET /api/v1/bookings` (сквозной сценарий, валидация гостя и слота, конфликты, включая частичное пересечение разных типов, фильтр `upcoming` и сортировка, атомарность и race-тест на 32 горутины), JSON `404 NOT_FOUND` вне контракта, SPA-fallback, `/docs` со Swagger UI и совпадение `/openapi.yaml` из embed с закоммиченным `openapi/openapi.yaml`; табличные тесты доменной валидации, сетки слотов, пересечений и диапазона дат; `go test -race ./...`.
+- Фронтенд: Vitest + Testing Library рендерят `App` в `MemoryRouter` + `MantineProvider` с моками сгенерированного SDK и проверяют главную страницу, `/book` (мастер из четырёх шагов, disabled-переходы, выходные, один запрос слотов на всё 14-дневное окно и группировка по дням, канонические пустые состояния для отсутствия типов, пустого окна и пустого рабочего дня, загрузка и выбор слотов, сводка и inline-валидация данных гостя, подтверждение и сброс мастера, `409`/протухший слот с перезапросом слотов и сохранением данных, fallback «Не удалось выполнить запрос. Попробуйте ещё раз» при 500, сетевой ошибке, не-JSON ответе и неизвестном коде с повтором), кабинет `/organizer` (вкладки, создание типа, inline-валидацию, порядок списка, таблица предстоящих встреч с сортировкой и Badge, пустые состояния и ошибки загрузки, параметры календаря из профиля), страницу «Страница не найдена» и заголовки вкладок.
 - Генерация: `api:check` заново собирает OpenAPI, Go-сервер и TypeScript SDK и падает при расхождении с закоммиченными файлами.
-
-На следующих шагах добавляются `/docs`, `/openapi.yaml` из embed и демо.
 
 ## CI и Git-хуки
 
@@ -475,7 +480,9 @@ Git-хуки настраиваются через `hk` (устанавлива�
 
 ## Демо
 
-После реализации здесь появится короткая запись asciinema: создание типа встречи, бронирование гостем и появление записи в списке организатора.
+Короткая запись терминала: создание типа встречи, бронирование гостем и появление записи в списке организатора.
+
+- [docs/demo.cast](docs/demo.cast) — запись в формате asciinema v2; воспроизвести локально: `asciinema play docs/demo.cast`.
 
 ---
 

@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -294,6 +296,74 @@ func TestSPAFallback(t *testing.T) {
 				t.Fatalf("unexpected SPA body: %q", body)
 			}
 		})
+	}
+}
+
+func TestDocsSwaggerUI(t *testing.T) {
+	server := newRealServer(t)
+
+	resp, err := http.Get(server.URL + "/docs")
+	if err != nil {
+		t.Fatalf("GET /docs: %v", err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close body: %v", err)
+		}
+	}()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+	if contentType := resp.Header.Get("Content-Type"); !strings.HasPrefix(contentType, "text/html") {
+		t.Fatalf("Content-Type = %q, want text/html", contentType)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read body: %v", err)
+	}
+	html := string(body)
+	for _, want := range []string{
+		"SwaggerUIBundle",
+		"https://unpkg.com/swagger-ui-dist@5/",
+		`url: "/openapi.yaml"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("/docs body does not contain %q", want)
+		}
+	}
+}
+
+func TestOpenAPISpecFromEmbedMatchesCommittedFile(t *testing.T) {
+	server := newRealServer(t)
+
+	resp, err := http.Get(server.URL + "/openapi.yaml")
+	if err != nil {
+		t.Fatalf("GET /openapi.yaml: %v", err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close body: %v", err)
+		}
+	}()
+
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+	if contentType := resp.Header.Get("Content-Type"); !strings.HasPrefix(contentType, "application/yaml") {
+		t.Fatalf("Content-Type = %q, want application/yaml", contentType)
+	}
+	served, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read body: %v", err)
+	}
+	committed, err := os.ReadFile("../../openapi/openapi.yaml")
+	if err != nil {
+		t.Fatalf("read committed spec: %v", err)
+	}
+	if !bytes.Equal(served, committed) {
+		t.Fatalf("served /openapi.yaml (%d bytes) does not match committed openapi/openapi.yaml (%d bytes)",
+			len(served), len(committed))
 	}
 }
 

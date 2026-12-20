@@ -28,7 +28,7 @@ mise daemons logs web
 mise daemons stop
 ```
 
-Vite проксирует `/api` и `/healthz` на `http://127.0.0.1:8080`. В production статику отдаёт Go-сервер, собранный с `//go:embed`.
+Vite проксирует `/api`, `/docs`, `/openapi.yaml` и `/healthz` на `http://127.0.0.1:8080`. В production статику, Swagger UI на `/docs` и спецификацию `/openapi.yaml` отдаёт Go-сервер со встроенными через `//go:embed` фронтендом и OpenAPI-спецификацией.
 
 ## Команды
 
@@ -36,7 +36,7 @@ Vite проксирует `/api` и `/healthz` на `http://127.0.0.1:8080`. В 
 |---|---|
 | `mise run setup` | Устанавливает npm-зависимости (`npm ci`) |
 | `mise run dev` | Запускает API и frontend как daemons |
-| `mise run check` | Агрегатная проверка: `api:check`, формат, линтеры, типы, сборка, smoke-тесты |
+| `mise run check` | Агрегатная проверка: `api:check`, формат, линтеры, типы, сборка, тесты Go и Vitest |
 | `mise run test` | `go test -race ./...` и Vitest |
 | `mise run lint` | `golangci-lint`, `oxlint`, `arbitre` |
 | `mise run format:check` | Проверка форматирования Go и TypeScript |
@@ -45,7 +45,7 @@ Vite проксирует `/api` и `/healthz` на `http://127.0.0.1:8080`. В 
 | `mise run fix` | Автоматические исправления через `hk` (проверьте `git diff`) |
 | `mise run api:generate` | TypeSpec → OpenAPI → Go-сервер и TypeScript SDK |
 | `mise run api:check` | Перегенерирует артефакты и падает, если есть diff или новые файлы |
-| `mise run docker:smoke` | Собирает образ, запускает контейнер и проверяет `/healthz` и `/` |
+| `mise run docker:smoke` | Собирает образ, запускает контейнер и проверяет `/healthz`, `/`, `/docs` и `/openapi.yaml` |
 | `mise run hooks:install` | Устанавливает Git-хуки `hk` (`hk install --mise`) |
 
 `mise run check` — обязательная проверка перед завершением задачи. Она же запускается в CI на каждый push.
@@ -58,6 +58,7 @@ Vite проксирует `/api` и `/healthz` на `http://127.0.0.1:8080`. В 
 - Не редактируйте вручную `openapi/openapi.yaml`, `internal/api/generated/**` и `web/src/api/generated/**` — они перезаписываются генераторами.
 - После изменения контракта или зависимостей генераторов запустите `mise run api:check`.
 - Реализация `Handler` находится в `internal/api/handlers/`.
+- `/docs` и `/openapi.yaml` в TypeSpec не входят: Swagger UI — статическая страница с CDN в `internal/app/docs.go`, спецификация отдаётся из `openapi/embed.go` и должна совпадать с закоммиченным `openapi/openapi.yaml`.
 - Версии TypeSpec, `@hey-api/openapi-ts` и ogen зафиксированы в `package.json` / `go.mod`.
 
 ## Git-хуки

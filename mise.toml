@@ -62,7 +62,7 @@ set -euo pipefail
 npm run api:generate
 go generate ./...
 git diff --exit-code -- openapi internal/api/generated web/src/api/generated
-untracked="$(git ls-files --others --exclude-standard -- openapi internal/api/generated web/src/api/generated)"
+untracked="$(git ls-files --others --exclude-standard -- openapi/openapi.yaml internal/api/generated web/src/api/generated)"
 if [ -n "$untracked" ]; then
   echo "Untracked generated files found:" >&2
   echo "$untracked" >&2
@@ -147,5 +147,7 @@ done
 curl -fsS "http://127.0.0.1:${port}/healthz"
 printf '\\n'
 curl -fsS "http://127.0.0.1:${port}/" | grep -q 'id="root"'
+curl -fsS "http://127.0.0.1:${port}/docs" | grep -q 'SwaggerUIBundle'
+curl -fsS "http://127.0.0.1:${port}/openapi.yaml" | grep -q 'openapi:'
 echo "Docker smoke test passed"
 """

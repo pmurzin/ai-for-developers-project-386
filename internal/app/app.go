@@ -29,6 +29,8 @@ func New(handler api.Handler, staticFS fs.FS, logger *slog.Logger) (http.Handler
 	mux.Handle("/healthz", apiServer)
 	mux.Handle("/api", apiServer)
 	mux.Handle("/api/", apiServer)
+	mux.HandleFunc("/docs", docsHandler)
+	mux.HandleFunc("/openapi.yaml", openAPISpecHandler)
 	mux.Handle("/", staticHandler(staticFS))
 
 	return logRequests(mux, logger), nil

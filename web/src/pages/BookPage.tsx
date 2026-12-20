@@ -11,22 +11,26 @@ import {
   Stack,
   Stepper,
   Text,
+  TextInput,
   Title,
 } from "@mantine/core";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 
 import {
+  createBooking,
   getOrganizerProfile,
   listAvailableSlots,
   listMeetingTypes,
+  type Booking,
   type MeetingType,
   type OrganizerProfile,
   type Slot,
 } from "../api/generated";
-import { LOAD_ERROR_MESSAGE } from "../messages";
+import { extractApiErrorMessage, LOAD_ERROR_MESSAGE } from "../messages";
 
 export const BOOK_LOAD_ERROR_MESSAGE = LOAD_ERROR_MESSAGE;
+export const SLOT_CONFLICT_MESSAGE = "Выбранное время уже занято";
 
 type LoadState =
   | { status: "loading" }
@@ -39,9 +43,36 @@ type SlotsState =
   | { status: "error" }
   | { status: "ready"; items: Slot[] };
 
+type GuestErrors = {
+  name?: string;
+  email?: string;
+};
+
 const STEP_TYPE = 0;
 const STEP_TIME = 1;
 const STEP_GUEST = 2;
+const STEP_CONFIRM = 3;
+
+const GUEST_NAME_LIMIT = 100;
+const GUEST_EMAIL_LIMIT = 254;
+const GUEST_NAME_REQUIRED_MESSAGE = "Укажите имя гостя";
+const GUEST_NAME_TOO_LONG_MESSAGE = "Имя гостя не должно превышать 100 символов";
+const GUEST_NAME_INVALID_MESSAGE = "Имя гостя содержит недопустимые символы";
+const GUEST_EMAIL_REQUIRED_MESSAGE = "Укажите email гостя";
+const GUEST_EMAIL_TOO_LONG_MESSAGE = "Email гостя не должен превышать 254 символа";
+const GUEST_EMAIL_INVALID_MESSAGE = "Укажите корректный email";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function hasControlChar(value: string): boolean {
+  for (const char of value) {
+    const code = char.codePointAt(0)!;
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 const WEEKDAY_SHORT = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
 const MONTH_SHORT = [
@@ -84,9 +115,40 @@ function dayLabel(date: Date): string {
   return `${WEEKDAY_SHORT[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTH_SHORT[date.getUTCMonth()]}`;
 }
 
+function formatUtcDate(iso: string): string {
+  const date = new Date(iso);
+  return `${dayLabel(date)} ${date.getUTCFullYear()}`;
+}
+
 function formatUtcTime(iso: string): string {
   const date = new Date(iso);
   return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} UTC`;
+}
+
+function formatUtcRange(startIso: string, endIso: string): string {
+  return `${formatUtcTime(startIso)} – ${formatUtcTime(endIso)}`;
+}
+
+function validateGuestFields(name: string, email: string): GuestErrors {
+  const errors: GuestErrors = {};
+  const trimmedName = name.trim();
+  if (!trimmedName) {
+    errors.name = GUEST_NAME_REQUIRED_MESSAGE;
+  } else if ([...trimmedName].length > GUEST_NAME_LIMIT) {
+    errors.name = GUEST_NAME_TOO_LONG_MESSAGE;
+  } else if (hasControlChar(trimmedName)) {
+    errors.name = GUEST_NAME_INVALID_MESSAGE;
+  }
+
+  const trimmedEmail = email.trim();
+  if (!trimmedEmail) {
+    errors.email = GUEST_EMAIL_REQUIRED_MESSAGE;
+  } else if ([...trimmedEmail].length > GUEST_EMAIL_LIMIT) {
+    errors.email = GUEST_EMAIL_TOO_LONG_MESSAGE;
+  } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
+    errors.email = GUEST_EMAIL_INVALID_MESSAGE;
+  }
+  return errors;
 }
 
 type DayOption = {
@@ -124,8 +186,19 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
   const [slotsState, setSlotsState] = useState<SlotsState>({ status: "idle" });
   const [slotRequest, setSlotRequest] = useState<SlotRequest | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [guestName, setGuestName] = useState("");
+  const [guestEmail, setGuestEmail] = useState("");
+  const [guestErrors, setGuestErrors] = useState<GuestErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [booking, setBooking] = useState<Booking | null>(null);
 
   const days = useMemo<DayOption[]>(() => buildDays(profile), [profile]);
+  const selectedType = useMemo(
+    () => items.find((item) => item.id === selectedTypeId) ?? null,
+    [items, selectedTypeId],
+  );
 
   useEffect(() => {
     const request = slotRequest;
@@ -167,6 +240,19 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
     setSelectedSlot(null);
     setSlotsState({ status: "idle" });
     setSlotRequest(null);
+    setConflict(false);
+  }
+
+  function resetWizard() {
+    setStep(STEP_TYPE);
+    setSelectedTypeId(null);
+    resetSlots();
+    setGuestName("");
+    setGuestEmail("");
+    setGuestErrors({});
+    setSubmitError(null);
+    setSubmitting(false);
+    setBooking(null);
   }
 
   function goToTimeStep() {
@@ -193,6 +279,7 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
     }
     setSelectedDay(value);
     setSelectedSlot(null);
+    setConflict(false);
     setSlotsState({ status: "loading" });
     setSlotRequest({ meetingTypeId: selectedTypeId, day: value });
   }
@@ -204,6 +291,87 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
     setSlotsState({ status: "loading" });
     setSlotRequest({ ...slotRequest });
   }
+
+  function goToGuestStep() {
+    if (!selectedSlot) {
+      return;
+    }
+    setConflict(false);
+    setSubmitError(null);
+    setStep(STEP_GUEST);
+  }
+
+  function goToConfirmStep() {
+    const errors = validateGuestFields(guestName, guestEmail);
+    setGuestErrors(errors);
+    setSubmitError(null);
+    if (Object.keys(errors).length > 0) {
+      return;
+    }
+    setStep(STEP_CONFIRM);
+  }
+
+  async function submitBooking() {
+    if (!selectedTypeId || !selectedSlot) {
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const result = await createBooking({
+        body: {
+          meetingTypeId: selectedTypeId,
+          start: selectedSlot.start,
+          guestName: guestName.trim(),
+          guestEmail: guestEmail.trim(),
+        },
+      });
+      if (result.error || !result.data) {
+        const code = result.error?.code;
+        if (code === "SLOT_TAKEN" || code === "SLOT_OUT_OF_WINDOW") {
+          handleSlotConflict();
+          return;
+        }
+        if (code === "VALIDATION_ERROR") {
+          const message = extractApiErrorMessage(result.error);
+          if (message.toLowerCase().includes("имя")) {
+            setGuestErrors((previous) => ({ ...previous, name: message }));
+            setStep(STEP_GUEST);
+            return;
+          }
+          if (message.toLowerCase().includes("email")) {
+            setGuestErrors((previous) => ({ ...previous, email: message }));
+            setStep(STEP_GUEST);
+            return;
+          }
+          setSubmitError(message);
+          return;
+        }
+        setSubmitError(extractApiErrorMessage(result.error));
+        return;
+      }
+      setBooking(result.data);
+    } catch {
+      setSubmitError(LOAD_ERROR_MESSAGE);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleSlotConflict() {
+    setConflict(true);
+    setBooking(null);
+    setSubmitError(null);
+    setSelectedSlot(null);
+    setStep(STEP_TIME);
+    if (slotRequest) {
+      setSlotsState({ status: "loading" });
+      setSlotRequest({ ...slotRequest });
+    }
+  }
+
+  const selectedDayDate = selectedDay ? `${selectedDay}T00:00:00Z` : null;
+  const summaryTimeRange = selectedSlot ? formatUtcRange(selectedSlot.start, selectedSlot.end) : "";
 
   return (
     <Stepper active={step} allowNextStepsSelect={false}>
@@ -241,6 +409,12 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
 
       <Stepper.Step label="Дата и время">
         <Stack gap="md" pt="md">
+          {conflict ? (
+            <Alert color="red" role="alert">
+              {SLOT_CONFLICT_MESSAGE}
+            </Alert>
+          ) : null}
+
           <Stack gap="xs">
             <Text fw={600}>Дата (UTC)</Text>
             <Chip.Group value={selectedDay} onChange={handleDayChange}>
@@ -276,21 +450,28 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
                 </Alert>
               ) : null}
               {slotsState.status === "ready" ? (
-                <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
-                  {slotsState.items.map((slot) => {
-                    const selected = selectedSlot?.start === slot.start;
-                    return (
-                      <Button
-                        key={slot.start}
-                        variant={selected ? "filled" : "light"}
-                        aria-pressed={selected}
-                        onClick={() => setSelectedSlot(slot)}
-                      >
-                        {formatUtcTime(slot.start)}
-                      </Button>
-                    );
-                  })}
-                </SimpleGrid>
+                slotsState.items.length === 0 ? (
+                  <Text c="dimmed">На этот день свободных слотов нет. Попробуйте другой</Text>
+                ) : (
+                  <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
+                    {slotsState.items.map((slot) => {
+                      const selected = selectedSlot?.start === slot.start;
+                      return (
+                        <Button
+                          key={slot.start}
+                          variant={selected ? "filled" : "light"}
+                          aria-pressed={selected}
+                          onClick={() => {
+                            setSelectedSlot(slot);
+                            setConflict(false);
+                          }}
+                        >
+                          {formatUtcTime(slot.start)}
+                        </Button>
+                      );
+                    })}
+                  </SimpleGrid>
+                )
               ) : null}
             </Stack>
           )}
@@ -299,7 +480,7 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
             <Button variant="default" onClick={backToTypeStep}>
               Назад
             </Button>
-            <Button onClick={() => setStep(STEP_GUEST)} disabled={!selectedSlot}>
+            <Button onClick={goToGuestStep} disabled={!selectedSlot}>
               Далее
             </Button>
           </Group>
@@ -308,23 +489,96 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
 
       <Stepper.Step label="Данные гостя">
         <Stack gap="md" pt="md">
-          <Text c="dimmed">Шаг «Данные гостя» появится в следующем обновлении.</Text>
-          <Group>
+          {selectedType && selectedSlot && selectedDayDate ? (
+            <Paper withBorder p="md" radius="md">
+              <Stack gap={4}>
+                <Text fw={600}>{selectedType.title}</Text>
+                <Text>{formatUtcDate(selectedDayDate)}</Text>
+                <Text>{summaryTimeRange}</Text>
+                <Text size="sm" c="dimmed">
+                  {selectedType.durationMinutes} мин
+                </Text>
+              </Stack>
+            </Paper>
+          ) : null}
+
+          <TextInput
+            label="Имя гостя"
+            placeholder="Иван"
+            value={guestName}
+            error={guestErrors.name}
+            onChange={(event) => {
+              setGuestName(event.currentTarget.value);
+              setGuestErrors((previous) => ({ ...previous, name: undefined }));
+            }}
+          />
+          <TextInput
+            label="Email гостя"
+            placeholder="ivan@example.com"
+            value={guestEmail}
+            error={guestErrors.email}
+            onChange={(event) => {
+              setGuestEmail(event.currentTarget.value);
+              setGuestErrors((previous) => ({ ...previous, email: undefined }));
+            }}
+          />
+
+          <Group justify="space-between">
             <Button variant="default" onClick={() => setStep(STEP_TIME)}>
               Назад
             </Button>
+            <Button onClick={goToConfirmStep}>Далее</Button>
           </Group>
         </Stack>
       </Stepper.Step>
 
       <Stepper.Step label="Подтверждение">
         <Stack gap="md" pt="md">
-          <Text c="dimmed">Шаг «Подтверждение» появится в следующем обновлении.</Text>
-          <Group>
-            <Button variant="default" onClick={() => setStep(STEP_GUEST)}>
-              Назад
-            </Button>
-          </Group>
+          {booking ? (
+            <>
+              <Alert component="output" color="green" title="Бронь подтверждена">
+                <Stack gap={4}>
+                  <Text fw={600}>{booking.meetingTypeTitle}</Text>
+                  <Text>{formatUtcDate(booking.start)}</Text>
+                  <Text>{formatUtcRange(booking.start, booking.end)}</Text>
+                  <Text>{booking.guestName}</Text>
+                  <Text>{booking.guestEmail}</Text>
+                </Stack>
+              </Alert>
+              <Group>
+                <Button onClick={resetWizard}>Записаться ещё раз</Button>
+              </Group>
+            </>
+          ) : (
+            <>
+              {selectedType && selectedSlot && selectedDayDate ? (
+                <Paper withBorder p="md" radius="md">
+                  <Stack gap={4}>
+                    <Text fw={600}>{selectedType.title}</Text>
+                    <Text>{formatUtcDate(selectedDayDate)}</Text>
+                    <Text>{summaryTimeRange}</Text>
+                    <Text>{guestName.trim()}</Text>
+                    <Text>{guestEmail.trim()}</Text>
+                  </Stack>
+                </Paper>
+              ) : null}
+
+              {submitError ? (
+                <Alert color="red" role="alert">
+                  {submitError}
+                </Alert>
+              ) : null}
+
+              <Group justify="space-between">
+                <Button variant="default" onClick={() => setStep(STEP_GUEST)}>
+                  Назад
+                </Button>
+                <Button onClick={() => void submitBooking()} loading={submitting}>
+                  Подтвердить запись
+                </Button>
+              </Group>
+            </>
+          )}
         </Stack>
       </Stepper.Step>
     </Stepper>

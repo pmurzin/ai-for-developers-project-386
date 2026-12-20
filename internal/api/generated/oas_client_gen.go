@@ -21,6 +21,10 @@ func trimTrailingSlashes(u *url.URL) {
 
 // Invoker invokes operations described by OpenAPI v3 specification.
 type Invoker interface {
+	// CreateBooking invokes createBooking operation.
+	//
+	// POST /api/v1/bookings
+	CreateBooking(ctx context.Context, request *CreateBookingRequest) (CreateBookingRes, error)
 	// CreateMeetingType invokes createMeetingType operation.
 	//
 	// POST /api/v1/meeting-types
@@ -37,6 +41,10 @@ type Invoker interface {
 	//
 	// GET /api/v1/meeting-types/{meetingTypeId}/slots
 	ListAvailableSlots(ctx context.Context, params ListAvailableSlotsParams) (ListAvailableSlotsRes, error)
+	// ListBookings invokes listBookings operation.
+	//
+	// GET /api/v1/bookings
+	ListBookings(ctx context.Context, params ListBookingsParams) (ListBookingsRes, error)
 	// ListMeetingTypes invokes listMeetingTypes operation.
 	//
 	// GET /api/v1/meeting-types
@@ -80,6 +88,50 @@ func (c *Client) requestURL(ctx context.Context) *url.URL {
 		return c.serverURL
 	}
 	return u
+}
+
+// CreateBooking invokes createBooking operation.
+//
+// POST /api/v1/bookings
+func (c *Client) CreateBooking(ctx context.Context, request *CreateBookingRequest) (CreateBookingRes, error) {
+	res, err := c.sendCreateBooking(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreateBooking(ctx context.Context, request *CreateBookingRequest) (res CreateBookingRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/v1/bookings"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateBookingRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeCreateBookingResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
 }
 
 // CreateMeetingType invokes createMeetingType operation.
@@ -298,6 +350,67 @@ func (c *Client) sendListAvailableSlots(ctx context.Context, params ListAvailabl
 	}()
 
 	result, err := decodeListAvailableSlotsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListBookings invokes listBookings operation.
+//
+// GET /api/v1/bookings
+func (c *Client) ListBookings(ctx context.Context, params ListBookingsParams) (ListBookingsRes, error) {
+	res, err := c.sendListBookings(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListBookings(ctx context.Context, params ListBookingsParams) (res ListBookingsRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/v1/bookings"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "upcoming" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "upcoming",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Upcoming.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeListBookingsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

@@ -9,6 +9,28 @@ export type ApiError = {
     message: string;
 };
 
+export type Booking = {
+    id: string;
+    meetingTypeId: string;
+    meetingTypeTitle: string;
+    start: string;
+    end: string;
+    guestName: string;
+    guestEmail: string;
+    createdAt: string;
+};
+
+export type BookingList = {
+    items: Array<Booking>;
+};
+
+export type CreateBookingRequest = {
+    meetingTypeId: string;
+    start: string;
+    guestName: string;
+    guestEmail: string;
+};
+
 export type CreateMeetingTypeRequest = {
     title: string;
     description: string;
@@ -53,6 +75,58 @@ export type Slot = {
 export type SlotList = {
     items: Array<Slot>;
 };
+
+export type ListBookingsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        upcoming?: boolean;
+    };
+    url: '/api/v1/bookings';
+};
+
+export type ListBookingsErrors = {
+    /**
+     * An unexpected error response.
+     */
+    default: ApiError;
+};
+
+export type ListBookingsError = ListBookingsErrors[keyof ListBookingsErrors];
+
+export type ListBookingsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: BookingList;
+};
+
+export type ListBookingsResponse = ListBookingsResponses[keyof ListBookingsResponses];
+
+export type CreateBookingData = {
+    body: CreateBookingRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/bookings';
+};
+
+export type CreateBookingErrors = {
+    /**
+     * An unexpected error response.
+     */
+    default: ApiError;
+};
+
+export type CreateBookingError = CreateBookingErrors[keyof CreateBookingErrors];
+
+export type CreateBookingResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: Booking;
+};
+
+export type CreateBookingResponse = CreateBookingResponses[keyof CreateBookingResponses];
 
 export type ListMeetingTypesData = {
     body?: never;

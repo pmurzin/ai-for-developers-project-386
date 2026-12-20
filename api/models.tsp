@@ -64,3 +64,28 @@ model Slot {
 model SlotList {
   items: Slot[];
 }
+
+model Booking {
+  @format("uuid")
+  id: string;
+  @format("uuid")
+  meetingTypeId: string;
+  meetingTypeTitle: string;
+  start: utcDateTime;
+  end: utcDateTime;
+  guestName: string;
+  guestEmail: string;
+  createdAt: utcDateTime;
+}
+
+model CreateBookingRequest {
+  @format("uuid")
+  meetingTypeId: string;
+  start: utcDateTime;
+  guestName: string;
+  guestEmail: string;
+}
+
+model BookingList {
+  items: Booking[];
+}

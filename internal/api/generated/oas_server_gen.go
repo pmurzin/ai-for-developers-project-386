@@ -8,6 +8,10 @@ import (
 
 // Handler handles operations described by OpenAPI v3 specification.
 type Handler interface {
+	// CreateBooking implements createBooking operation.
+	//
+	// POST /api/v1/bookings
+	CreateBooking(ctx context.Context, req *CreateBookingRequest) (CreateBookingRes, error)
 	// CreateMeetingType implements createMeetingType operation.
 	//
 	// POST /api/v1/meeting-types
@@ -24,6 +28,10 @@ type Handler interface {
 	//
 	// GET /api/v1/meeting-types/{meetingTypeId}/slots
 	ListAvailableSlots(ctx context.Context, params ListAvailableSlotsParams) (ListAvailableSlotsRes, error)
+	// ListBookings implements listBookings operation.
+	//
+	// GET /api/v1/bookings
+	ListBookings(ctx context.Context, params ListBookingsParams) (ListBookingsRes, error)
 	// ListMeetingTypes implements listMeetingTypes operation.
 	//
 	// GET /api/v1/meeting-types

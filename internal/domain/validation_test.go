@@ -144,3 +144,111 @@ func TestDefaultCalendarParams(t *testing.T) {
 			params.MinDurationMinutes, params.MaxDurationMinutes, params.DurationStepMinutes)
 	}
 }
+
+func TestValidateGuestInput(t *testing.T) {
+	longEmail := strings.Repeat("a", 243) + "@example.com"
+	tests := []struct {
+		name       string
+		guestName  string
+		guestEmail string
+		wantErr    string
+		wantName   string
+		wantEmail  string
+	}{
+		{
+			name:       "valid trims values",
+			guestName:  "  Иван Петров  ",
+			guestEmail: "  Ivan.Petrov@Example.COM  ",
+			wantName:   "Иван Петров",
+			wantEmail:  "Ivan.Petrov@Example.COM",
+		},
+		{
+			name:       "valid name boundaries and internal spaces",
+			guestName:  "  " + strings.Repeat("я", 100) + "  ",
+			guestEmail: "guest@example.com",
+			wantName:   strings.Repeat("я", 100),
+			wantEmail:  "guest@example.com",
+		},
+		{
+			name:       "valid email with plus and subdomain",
+			guestName:  "Ivan O'Brien-Smith 2",
+			guestEmail: "ivan+tag@mail.example.com",
+			wantName:   "Ivan O'Brien-Smith 2",
+			wantEmail:  "ivan+tag@mail.example.com",
+		},
+		{
+			name:       "empty name",
+			guestName:  " \t ",
+			guestEmail: "guest@example.com",
+			wantErr:    domain.MessageGuestNameRequired,
+		},
+		{
+			name:       "name too long",
+			guestName:  strings.Repeat("я", 101),
+			guestEmail: "guest@example.com",
+			wantErr:    domain.MessageGuestNameTooLong,
+		},
+		{
+			name:       "name with newline control char",
+			guestName:  "Иван\nПетров",
+			guestEmail: "guest@example.com",
+			wantErr:    domain.MessageGuestNameInvalid,
+		},
+		{
+			name:       "empty email",
+			guestName:  "Иван",
+			guestEmail: "   ",
+			wantErr:    domain.MessageGuestEmailRequired,
+		},
+		{
+			name:       "email too long",
+			guestName:  "Иван",
+			guestEmail: longEmail,
+			wantErr:    domain.MessageGuestEmailTooLong,
+		},
+		{
+			name:       "email without domain dot",
+			guestName:  "Иван",
+			guestEmail: "ivan@example",
+			wantErr:    domain.MessageGuestEmailInvalid,
+		},
+		{
+			name:       "email with display name does not round trip",
+			guestName:  "Иван",
+			guestEmail: "Иван <ivan@example.com>",
+			wantErr:    domain.MessageGuestEmailInvalid,
+		},
+		{
+			name:       "email malformed",
+			guestName:  "Иван",
+			guestEmail: "ivan@",
+			wantErr:    domain.MessageGuestEmailInvalid,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			input, err := domain.ValidateGuestInput(tt.guestName, tt.guestEmail)
+			if tt.wantErr != "" {
+				if err == nil {
+					t.Fatalf("err = nil, want %q", tt.wantErr)
+				}
+				if !errors.Is(err, domain.ErrValidation) {
+					t.Fatalf("err = %v, want domain.ErrValidation", err)
+				}
+				if err.Error() != tt.wantErr {
+					t.Fatalf("err = %q, want %q", err.Error(), tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if input.GuestName != tt.wantName {
+				t.Fatalf("GuestName = %q, want %q", input.GuestName, tt.wantName)
+			}
+			if input.GuestEmail != tt.wantEmail {
+				t.Fatalf("GuestEmail = %q, want %q", input.GuestEmail, tt.wantEmail)
+			}
+		})
+	}
+}

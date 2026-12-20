@@ -57,6 +57,10 @@ func mapRequestValidationError(err *ogenerrors.DecodeRequestError) (mappedError,
 		}
 	case "durationMinutes":
 		message = domain.DurationValidationMessage()
+	case "guestName":
+		message = domain.MessageGuestNameRequired
+	case "guestEmail":
+		message = domain.MessageGuestEmailRequired
 	default:
 		return mappedError{}, false
 	}

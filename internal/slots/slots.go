@@ -174,3 +174,58 @@ func ResolveRange(now time.Time, from, to *string) ([]time.Time, error) {
 	}
 	return days, nil
 }
+
+// MessageStartNotOnGrid is returned when a booking start is not on the slot grid.
+const MessageStartNotOnGrid = "Старт вне сетки слотов"
+
+// ValidateStart checks that start is a valid grid start for a booking of the
+// given duration at now. A start off the slot grid is a validation error;
+// a start on the grid but outside working hours, working days, the booking
+// window, or at/before now is ErrSlotOutOfWindow.
+func ValidateStart(start time.Time, duration time.Duration, now time.Time) error {
+	start = start.UTC()
+	now = now.UTC()
+	params := domain.DefaultCalendarParams
+
+	startMinutes, ok := parseClock(params.WorkStart)
+	if !ok {
+		return domain.ErrSlotOutOfWindow
+	}
+	endMinutes, ok := parseClock(params.WorkEnd)
+	if !ok {
+		return domain.ErrSlotOutOfWindow
+	}
+	if params.SlotStepMinutes <= 0 || duration <= 0 {
+		return domain.ErrSlotOutOfWindow
+	}
+
+	if start.Second() != 0 || start.Nanosecond() != 0 {
+		return domain.NewValidationError(MessageStartNotOnGrid)
+	}
+	minutes := start.Hour()*60 + start.Minute()
+	offset := minutes - startMinutes
+	if offset%params.SlotStepMinutes != 0 {
+		return domain.NewValidationError(MessageStartNotOnGrid)
+	}
+
+	today := StartOfUTCDay(now)
+	last := today.AddDate(0, 0, params.WindowDays-1)
+	day := StartOfUTCDay(start)
+	if day.Before(today) || day.After(last) {
+		return domain.ErrSlotOutOfWindow
+	}
+	if !isWorkingDay(day) {
+		return domain.ErrSlotOutOfWindow
+	}
+	if minutes < startMinutes || minutes >= endMinutes {
+		return domain.ErrSlotOutOfWindow
+	}
+	workEnd := day.Add(time.Duration(endMinutes) * time.Minute)
+	if start.Add(duration).After(workEnd) {
+		return domain.ErrSlotOutOfWindow
+	}
+	if !start.After(now) {
+		return domain.ErrSlotOutOfWindow
+	}
+	return nil
+}

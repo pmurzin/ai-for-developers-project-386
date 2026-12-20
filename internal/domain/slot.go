@@ -29,3 +29,11 @@ type Booking struct {
 	GuestEmail       string
 	CreatedAt        time.Time
 }
+
+// BookingInput is the data needed to create a booking.
+type BookingInput struct {
+	MeetingTypeID uuid.UUID
+	Start         time.Time
+	GuestName     string
+	GuestEmail    string
+}

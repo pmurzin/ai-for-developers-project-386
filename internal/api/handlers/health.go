@@ -5,16 +5,24 @@ import (
 	"context"
 
 	api "github.com/pmurzin/ai-for-developers-project-386/internal/api/generated"
+	"github.com/pmurzin/ai-for-developers-project-386/internal/domain"
+	"github.com/pmurzin/ai-for-developers-project-386/internal/store"
 )
 
 // Handler implements api.Handler.
-type Handler struct{}
+type Handler struct {
+	store *store.Store
+	clock domain.Clock
+}
 
 var _ api.Handler = (*Handler)(nil)
 
-// New creates a Handler.
-func New() *Handler {
-	return &Handler{}
+// New creates a Handler backed by the given store and clock.
+func New(st *store.Store, clock domain.Clock) *Handler {
+	if clock == nil {
+		clock = domain.SystemClock
+	}
+	return &Handler{store: st, clock: clock}
 }
 
 // Healthz reports that the server is alive.

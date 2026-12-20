@@ -14,6 +14,8 @@ import (
 
 	"github.com/pmurzin/ai-for-developers-project-386/internal/api/handlers"
 	"github.com/pmurzin/ai-for-developers-project-386/internal/app"
+	"github.com/pmurzin/ai-for-developers-project-386/internal/domain"
+	"github.com/pmurzin/ai-for-developers-project-386/internal/store"
 	"github.com/pmurzin/ai-for-developers-project-386/internal/web"
 )
 
@@ -27,7 +29,7 @@ func main() {
 func run() error {
 	logger := newLogger(os.Getenv("LOG_LEVEL"))
 
-	handler, err := app.New(handlers.New(), web.FS(), logger)
+	handler, err := app.New(handlers.New(store.New(), domain.SystemClock), web.FS(), logger)
 	if err != nil {
 		return err
 	}

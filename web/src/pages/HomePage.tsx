@@ -1,4 +1,5 @@
 import { Anchor, Button, Group, List, Paper, Stack, Text, Title } from "@mantine/core";
+import { Link } from "react-router";
 
 import { APP_NAME } from "../appMeta";
 
@@ -24,10 +25,12 @@ export function HomePage() {
       </Paper>
 
       <Group>
-        <Button component="a" href="/book">
+        <Button component={Link} to="/book">
           Записаться на звонок
         </Button>
-        <Anchor href="/organizer">Я организатор</Anchor>
+        <Anchor component={Link} to="/organizer">
+          Я организатор
+        </Anchor>
       </Group>
     </Stack>
   );

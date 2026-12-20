@@ -13,6 +13,8 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/api": "http://127.0.0.1:8080",
+      "/docs": "http://127.0.0.1:8080",
+      "/openapi.yaml": "http://127.0.0.1:8080",
       "/healthz": "http://127.0.0.1:8080",
     },
   },

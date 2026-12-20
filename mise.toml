@@ -26,8 +26,13 @@ run = "exec npm run dev -w web"
 ready_port = 5173
 
 [tasks.setup]
-description = "Install frontend dependencies"
-run = "npm ci"
+description = "Install frontend dependencies and the Playwright Chromium browser"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+npm ci
+npx playwright install chromium
+"""
 
 [tasks."hooks:install"]
 description = "Install Git hooks with hk"
@@ -62,7 +67,7 @@ set -euo pipefail
 npm run api:generate
 go generate ./...
 git diff --exit-code -- openapi internal/api/generated web/src/api/generated
-untracked="$(git ls-files --others --exclude-standard -- openapi internal/api/generated web/src/api/generated)"
+untracked="$(git ls-files --others --exclude-standard -- openapi/openapi.yaml internal/api/generated web/src/api/generated)"
 if [ -n "$untracked" ]; then
   echo "Untracked generated files found:" >&2
   echo "$untracked" >&2
@@ -94,11 +99,11 @@ description = "Type-check the frontend"
 run = "npm run typecheck -w web"
 
 [tasks.test]
-description = "Run Go and frontend smoke tests"
+description = "Run Go (with race detector) and frontend tests"
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
-go test ./...
+go test -race ./...
 npm run test -w web
 """
 
@@ -111,17 +116,22 @@ npm run build -w web
 go build -o bin/server ./cmd/server
 """
 
+[tasks.e2e]
+description = "Run browser E2E tests against the built Go server"
+run = "npm run e2e"
+
 [tasks.fix]
 description = "Apply automatic fixes with hk"
 run = "hk fix --all"
 
 [tasks.check]
-description = "Run codegen checks, lint, formatting, types, tests, and build"
+description = "Run codegen checks, lint, formatting, types, tests, and browser E2E"
 run = [
   { task = "api:check" },
   { tasks = ["format:check", "lint", "typecheck"] },
   { task = "build" },
   { task = "test" },
+  { task = "e2e" },
 ]
 
 [tasks."docker:build"]
@@ -147,5 +157,7 @@ done
 curl -fsS "http://127.0.0.1:${port}/healthz"
 printf '\\n'
 curl -fsS "http://127.0.0.1:${port}/" | grep -q 'id="root"'
+curl -fsS "http://127.0.0.1:${port}/docs" | grep -q 'SwaggerUIBundle'
+curl -fsS "http://127.0.0.1:${port}/openapi.yaml" | grep -q 'openapi:'
 echo "Docker smoke test passed"
 """

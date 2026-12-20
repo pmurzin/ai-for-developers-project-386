@@ -8,10 +8,34 @@ import (
 
 // Handler handles operations described by OpenAPI v3 specification.
 type Handler interface {
+	// CreateBooking implements createBooking operation.
+	//
+	// POST /api/v1/bookings
+	CreateBooking(ctx context.Context, req *CreateBookingRequest) (CreateBookingRes, error)
+	// CreateMeetingType implements createMeetingType operation.
+	//
+	// POST /api/v1/meeting-types
+	CreateMeetingType(ctx context.Context, req *CreateMeetingTypeRequest) (CreateMeetingTypeRes, error)
+	// GetOrganizerProfile implements getOrganizerProfile operation.
+	//
+	// GET /api/v1/organizer
+	GetOrganizerProfile(ctx context.Context) (*OrganizerProfile, error)
 	// Healthz implements healthz operation.
 	//
 	// GET /healthz
 	Healthz(ctx context.Context) (*Health, error)
+	// ListAvailableSlots implements listAvailableSlots operation.
+	//
+	// GET /api/v1/meeting-types/{meetingTypeId}/slots
+	ListAvailableSlots(ctx context.Context, params ListAvailableSlotsParams) (ListAvailableSlotsRes, error)
+	// ListBookings implements listBookings operation.
+	//
+	// GET /api/v1/bookings
+	ListBookings(ctx context.Context, params ListBookingsParams) (ListBookingsRes, error)
+	// ListMeetingTypes implements listMeetingTypes operation.
+	//
+	// GET /api/v1/meeting-types
+	ListMeetingTypes(ctx context.Context) (ListMeetingTypesRes, error)
 }
 
 // Server implements http server based on OpenAPI v3 specification and

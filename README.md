@@ -6,7 +6,7 @@
 
 Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
 
-> **Статус:** репозиторий содержит каркас приложения: Go-сервер со встроенным React/Mantine-фронтендом, главную страницу с заглушками страницы записи и кабинета организатора, контракт TypeSpec с `GET /healthz`, сквозную генерацию OpenAPI/Go/TypeScript SDK, тесты, линтеры, mise, hk и CI. Бизнес-эндпоинты ниже — целевой дизайн, который добавляется следующими шагами.
+> **Статус:** реализован полный функционал MVP: Go-сервер со встроенным React/Mantine-фронтендом, `GET /healthz`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST|GET /api/v1/bookings`, кабинет организатора `/organizer` с созданием типов встреч и вкладкой «Предстоящие встречи», мастер `/book` из шагов «Тип встречи» → «Дата и время» → «Данные гостя» → «Подтверждение» с выбором слота в 14-дневном окне UTC, пустыми состояниями и обработкой конфликта `409`, Swagger UI на `/docs` и `/openapi.yaml` из встроенной копии спецификации, сквозная генерация OpenAPI/Go/TypeScript SDK, тесты Go и Vitest, браузерный E2E Playwright против настоящего сервера, линтеры, mise, hk, CI и демо-запись.
 
 ## О проекте
 
@@ -16,7 +16,7 @@
 
 ## Главная страница
 
-По адресу `/` открывается главная страница: она рассказывает о сервисе, показывает три шага работы и ведёт гостя кнопкой «Записаться на звонок» на `/book`, а организатора — ссылкой «Я организатор» на `/organizer`. Сейчас `/book` и `/organizer` — заглушки, а остальные неизвестные пути показывают «Страница не найдена».
+По адресу `/` открывается главная страница: она рассказывает о сервисе, показывает три шага работы и ведёт гостя кнопкой «Записаться на звонок» на `/book`, а организатора — ссылкой «Я организатор» на `/organizer`. На `/book` показывается мастер из четырёх шагов — «Тип встречи», «Дата и время», «Данные гостя» и «Подтверждение» — с каноническими пустыми состояниями, если типов встреч нет, на выбранный тип нет слотов во всём 14-дневном окне или пуст выбранный рабочий день. `/organizer` — кабинет с вкладками «Типы встреч» и «Предстоящие встречи», списком типов, модальной формой создания и таблицей предстоящих записей, а остальные неизвестные пути показывают «Страница не найдена».
 
 ## Сценарии
 
@@ -72,7 +72,7 @@
 
 ## Правила слотов
 
-Параметры зафиксированы в TypeSpec-контракте и OpenAPI-спецификации.
+Параметры заданы единым источником `domain.DefaultCalendarParams`, публикуются через `GET /api/v1/organizer` и описываются схемой `OrganizerProfile` в TypeSpec-контракте и OpenAPI-спецификации.
 
 | Параметр | Значение |
 |---|---|
@@ -115,7 +115,7 @@
 | Инструменты | mise, hk, golangci-lint, oxlint, oxfmt, arbitre |
 | Хранение | В памяти процесса |
 | Контейнеризация | Docker, Docker Compose |
-| Тесты | `go test`, Vitest, `go test -race`, contract- и integration-тесты |
+| Тесты | `go test`, Vitest, `go test -race`, contract- и integration-тесты, Playwright E2E |
 
 Почему такой набор:
 
@@ -136,6 +136,7 @@
 - Обратно совместимые изменения остаются в `v1`.
 - Ломающие изменения выходят в `/api/v2`; старая версия не ломается.
 - Служебные эндпоинты `/healthz` и `/docs` вне версии.
+- `info.version` меняется вручную и не связан с тегами релизов приложения: release-please ведёт корневой `CHANGELOG.md` и теги `vX.Y.Z`, но TypeSpec, OpenAPI и SDK не трогает.
 
 ### Эндпоинты
 
@@ -143,15 +144,35 @@
 |---|---|---|
 | `GET` | `/api/v1/meeting-types` | Список типов встреч |
 | `POST` | `/api/v1/meeting-types` | Создать тип встречи |
+| `GET` | `/api/v1/organizer` | Профиль организатора с параметрами календаря |
 | `GET` | `/api/v1/meeting-types/{meetingTypeId}/slots?from=YYYY-MM-DD&to=YYYY-MM-DD` | Свободные слоты |
 | `POST` | `/api/v1/bookings` | Создать бронь |
 | `GET` | `/api/v1/bookings?upcoming=true` | Предстоящие брони организатора |
 | `GET` | `/healthz` | Проверка живости |
 | `GET` | `/docs` | Swagger UI |
+| `GET` | `/openapi.yaml` | Встроенная OpenAPI-спецификация |
+
+`GET /docs` отдаёт статическую страницу Swagger UI с CDN, а `GET /openapi.yaml` — закоммиченную спецификацию `openapi/openapi.yaml` из встроенной в бинарник копии (`openapi/embed.go`). Оба адреса обслуживаются приложением, не входят в TypeSpec и находятся вне версии API. Любой `/api/*` вне контракта, включая неподдерживаемый метод, возвращает JSON `404 NOT_FOUND`.
 
 Параметры `from` и `to` в запросе слотов необязательны. Сервер в любом случае ограничивает диапазон 14-дневным окном.
 
 ### Модели
+
+`OrganizerProfile`:
+
+```json
+{
+  "timezone": "UTC",
+  "workingDays": [1, 2, 3, 4, 5],
+  "workStart": "09:00",
+  "workEnd": "17:00",
+  "slotStepMinutes": 30,
+  "windowDays": 14,
+  "minDurationMinutes": 15,
+  "maxDurationMinutes": 240,
+  "durationStepMinutes": 15
+}
+```
 
 `MeetingType`:
 
@@ -198,6 +219,7 @@
 | `400` | `VALIDATION_ERROR` | Некорректные поля, дата, длительность или старт вне сетки |
 | `400` | `SLOT_OUT_OF_WINDOW` | Старт вне рабочих часов или 14-дневного окна |
 | `404` | `MEETING_TYPE_NOT_FOUND` | Тип встречи не найден |
+| `404` | `NOT_FOUND` | `/api/*` вне контракта, включая неподдерживаемый метод |
 | `409` | `SLOT_TAKEN` | Слот уже занят, в том числе другим типом встречи |
 | `500` | `INTERNAL_ERROR` | Внутренняя ошибка |
 
@@ -250,7 +272,7 @@ mise run api:generate
 mise run api:check
 ```
 
-Сейчас в контракте описан только `GET /healthz`: этого достаточно, чтобы проверить всю цепочку генерации. Бизнес-эндпоинты из таблицы выше добавляются в `api/*.tsp` вместе с реализацией.
+В контракте описаны `GET /healthz`, `GET /api/v1/organizer`, `GET /api/v1/meeting-types`, `POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST /api/v1/bookings` и `GET /api/v1/bookings`. Служебные `/docs` и `/openapi.yaml` в TypeSpec не входят: `/docs` — статическая страница, `/openapi.yaml` отдаётся из embed-копии сгенерированной спецификации.
 
 ## Архитектура и структура проекта
 
@@ -258,9 +280,11 @@ mise run api:check
 .
 ├── .github/workflows/
 │   ├── ci.yml                # mise run check и Docker smoke на каждый push
+│   ├── release-please.yml    # release PR, CHANGELOG.md, тег и GitHub Release на push в main
 │   └── hexlet-check.yml      # автоматические тесты Хекслета, не изменяется
 ├── api/                      # TypeSpec-контракт
 ├── openapi/
+│   ├── embed.go              # //go:embed openapi.yaml для /openapi.yaml
 │   └── openapi.yaml          # сгенерированная OpenAPI-спецификация
 ├── cmd/
 │   └── server/
@@ -269,18 +293,21 @@ mise run api:check
 │   ├── api/
 │   │   ├── generated/        # код, сгенерированный ogen
 │   │   └── handlers/         # реализация Handler
-│   ├── app/                  # сборка HTTP-сервера, статика, smoke-тесты
+│   ├── app/                  # сборка HTTP-сервера, статика, /docs, /openapi.yaml, integration-тесты
 │   ├── web/                  # встроенная статика фронтенда
-│   ├── domain/               # доменные модели и правила (по мере реализации)
-│   ├── slots/                # генерация слотов (по мере реализации)
-│   └── store/                # in-memory хранилище (по мере реализации)
+│   ├── domain/               # доменные модели, параметры календаря, часы и валидация
+│   ├── slots/                # сетка слотов, окно записи и доступность
+│   └── store/                # in-memory хранилище под мьютексом
 ├── web/
 │   ├── src/
 │   │   ├── api/generated/    # SDK, сгенерированный hey-api
-│   │   ├── pages/            # главная страница и заглушки
-│   │   └── App.tsx           # развилка по pathname и заголовки страниц
+│   │   ├── pages/            # главная, страница записи, кабинет организатора
+│   │   └── App.tsx           # маршруты и заголовки страниц
 │   ├── vite.config.ts
 │   └── package.json
+├── e2e/
+│   └── booking.spec.ts       # браузерные сценарии Playwright против реального сервера
+├── playwright.config.ts      # конфигурация Playwright и запуск Go-сервера :18080
 ├── .golangci.yml
 ├── Dockerfile
 ├── compose.yaml
@@ -293,7 +320,8 @@ mise run api:check
 ├── GLOSSARY.md               # глоссарий доменных терминов
 ├── docs/
 │   ├── agents/               # инструкции для агентов
-│   └── adr/                  # архитектурные решения
+│   ├── adr/                  # архитектурные решения
+│   └── demo.cast             # демо-запись asciinema v2
 ├── CONTRIBUTING.md
 ├── AGENTS.md
 └── README.md
@@ -303,7 +331,7 @@ mise run api:check
 
 - Ogen-сервер смонтирован в общий `http.ServeMux`; статика и SPA-fallback обслуживаются отдельно.
 - Фронтенд встраивается в Go-бинарник через `//go:embed`.
-- Все записи в будущем хранилище будут идти через мьютекс, поэтому проверка конфликтов и вставка брони атомарны.
+- Все операции с хранилищем идут через мьютекс, поэтому проверка конфликтов и вставка брони атомарны; race-тест на 32 горутины подтверждает ровно одну успешную бронь.
 - Организатор, таймзона, рабочие часы и шаг слотов заданы в контракте и не настраиваются через переменные окружения.
 - Сгенерированные файлы коммитятся; `api:check` в `mise run check` не даёт им разойтись с контрактом.
 
@@ -328,8 +356,10 @@ docker run --rm -p 8080:8080 booking-calendar
 
 - приложение — http://localhost:8080
 - healthcheck — http://localhost:8080/healthz
+- Swagger UI — http://localhost:8080/docs
+- OpenAPI-спецификация — http://localhost:8080/openapi.yaml
 
-Swagger UI на `/docs` и бизнес-эндпоинты появятся вместе с реализацией API; сейчас в каркасе доступны главная страница `/`, заглушки `/book` и `/organizer` и `/healthz`.
+Доступны главная страница `/`, страница записи `/book`, кабинет организатора `/organizer`, `/healthz`, `/docs`, `/openapi.yaml`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots` и `POST|GET /api/v1/bookings`.
 
 Остановить:
 
@@ -343,14 +373,16 @@ docker compose down
 
 ```bash
 mise install
-mise run setup
+mise run setup     # npm ci + Chromium для Playwright
 mise run dev
 ```
+
+Если браузер Playwright не установился вместе с `mise run setup`, установите его вручную: `npx playwright install --with-deps chromium` (на Linux — с системными зависимостями) или `npx playwright install chromium`.
 
 `mise run dev` поднимает два daemon-процесса:
 
 - API — http://localhost:8080 (Go, `PORT=8080`);
-- фронтенд — http://127.0.0.1:5173 (Vite; проксирует `/api` и `/healthz` на `http://127.0.0.1:8080`).
+- фронтенд — http://127.0.0.1:5173 (Vite; проксирует `/api`, `/docs`, `/openapi.yaml` и `/healthz` на `http://127.0.0.1:8080`).
 
 В production статика отдаётся тем же Go-сервером. Управление процессами:
 
@@ -364,7 +396,7 @@ mise daemons stop
 Проверки перед коммитом:
 
 ```bash
-mise run check     # генерация, линтеры, формат, типы, сборка и smoke-тесты
+mise run check     # генерация, линтеры, формат, типы, сборка, тесты Go/Vitest и браузерный E2E
 mise run fix       # автоисправления через hk
 ```
 
@@ -403,20 +435,22 @@ mise run fix       # автоисправления через hk
 mise run docker:smoke
 ```
 
-Команда собирает образ, запускает контейнер на свободном локальном порту, проверяет `GET /healthz` и наличие SPA на `/`, затем останавливает контейнер. Вручную:
+Команда собирает образ, запускает контейнер на свободном локальном порту, проверяет `GET /healthz`, наличие SPA на `/`, Swagger UI на `/docs` и спецификацию на `/openapi.yaml`, затем останавливает контейнер. Вручную:
 
 ```bash
 docker build -t booking-calendar .
 docker run -d --name booking-calendar -p 8080:8080 booking-calendar
 curl -fsS http://localhost:8080/healthz
 curl -fsS http://localhost:8080/ | grep 'id="root"'
+curl -fsS http://localhost:8080/docs | grep SwaggerUIBundle
+curl -fsS http://localhost:8080/openapi.yaml | grep 'openapi:'
 docker rm -f booking-calendar
 ```
 
 ## Тесты и проверки
 
 ```bash
-# Одна агрегатная проверка: api:check, линтеры, формат, типы, сборка и smoke-тесты
+# Одна агрегатная проверка: api:check, линтеры, формат, типы, сборка, тесты Go/Vitest и Playwright E2E
 mise run check
 
 # По отдельности
@@ -425,24 +459,26 @@ mise run lint
 mise run format:check
 mise run typecheck
 mise run test
+mise run e2e
 mise run build
 ```
 
-Сейчас каркас проверяется smoke-тестами:
+Сейчас проверяются:
 
-- Go: `httptest` поднимает приложение, проверяет `GET /healthz` (`200` и `{"status":"ok"}`) и SPA-fallback.
-- Фронтенд: Vitest + Testing Library рендерят `App` в `MantineProvider` и проверяют главную страницу, заглушки `/book` и `/organizer`, страницу «Страница не найдена» и заголовки вкладок.
+- Go: integration-тесты через `httptest` и сгенерированный ogen-клиент — `GET /healthz`, профиль организатора (совпадает с `DefaultCalendarParams`), `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots` (сетка, длительности, `from`/`to` и обрезка окна, таксономия ошибок), `POST|GET /api/v1/bookings` (сквозной сценарий, валидация гостя и слота, конфликты, включая частичное пересечение разных типов, фильтр `upcoming` и сортировка, атомарность и race-тест на 32 горутины), JSON `404 NOT_FOUND` вне контракта, SPA-fallback, `/docs` со Swagger UI и совпадение `/openapi.yaml` из embed с закоммиченным `openapi/openapi.yaml`; табличные тесты доменной валидации, сетки слотов, пересечений и диапазона дат; `go test -race ./...`.
+- Фронтенд: Vitest + Testing Library рендерят `App` в `MemoryRouter` + `MantineProvider` с моками сгенерированного SDK и проверяют главную страницу, `/book` (мастер из четырёх шагов, disabled-переходы, выходные, один запрос слотов на всё 14-дневное окно и группировка по дням, канонические пустые состояния для отсутствия типов, пустого окна и пустого рабочего дня, загрузка и выбор слотов, сводка и inline-валидация данных гостя, подтверждение и сброс мастера, `409`/протухший слот с перезапросом слотов и сохранением данных, fallback «Не удалось выполнить запрос. Попробуйте ещё раз» при 500, сетевой ошибке, не-JSON ответе и неизвестном коде с повтором), кабинет `/organizer` (вкладки, создание типа, inline-валидацию, порядок списка, таблица предстоящих встреч с сортировкой и Badge, пустые состояния и ошибки загрузки, параметры календаря из профиля), страницу «Страница не найдена» и заголовки вкладок.
+- Браузерный E2E (Playwright): тесты запускают собранный Go-сервер со встроенным фронтендом на `:18080` и работают с настоящим API без подмены ответов. Проверяются сквозной сценарий «организатор создаёт тип → гость выбирает тип, день и слот, вводит данные и подтверждает → организатор видит запись в предстоящих встречах, а слот исчезает из доступных» и конфликт частичного наложения встреч разной длительности: 60-минутная в 10:00 и 30-минутная в 10:30 с ответом `409 SLOT_TAKEN`, красным Alert, обновлением слотов и сохранением данных гостя.
 - Генерация: `api:check` заново собирает OpenAPI, Go-сервер и TypeScript SDK и падает при расхождении с закоммиченными файлами.
-
-По мере реализации добавляются тесты генерации слотов, пересечений, валидации, integration- и contract-тесты, конкурентное бронирование под `go test -race`.
 
 ## CI и Git-хуки
 
 `.github/workflows/ci.yml` запускается на каждый push:
 
-- job `check` устанавливает инструменты через `mise-action`, выполняет `npm ci` и `mise run check`;
+- job `check` устанавливает инструменты через `mise-action`, выполняет `npm ci`, устанавливает Chromium с системными зависимостями (`npx playwright install --with-deps chromium`) и запускает `mise run check`;
 - job `docker` собирает образ и выполняет `mise run docker:smoke`;
 - action-ы закреплены по полным SHA.
+
+`.github/workflows/release-please.yml` запускается на push в `main` и использует `googleapis/release-please-action` v5.0.4 (закреплён по SHA) в basic-режиме с `release-type: go`, `token: secrets.GITHUB_TOKEN` и permissions `contents: write`, `issues: write`, `pull-requests: write`. Конфиги manifest-режима и version-файл не нужны: action создаёт release PR с корневым `CHANGELOG.md`, а после его merge — git-тег и GitHub Release. В changelog попадают видимые типы коммитов (`feat`, `fix`, `perf`, `revert`) и breaking changes; скрытые (`docs`, `chore`, `ci`, `test`, `style`, `build`) без breaking change релиз не инициируют. Для работы workflow в настройках репозитория включено «Allow GitHub Actions to create and approve pull requests»; PR-события от `GITHUB_TOKEN` могут требовать ручного одобрения workflow run. Docker-образ в registry не публикуется, `info.version` OpenAPI остаётся ручным.
 
 `.github/workflows/hexlet-check.yml` не изменяется и продолжает запускать автоматические тесты Хекслета.
 
@@ -456,7 +492,9 @@ Git-хуки настраиваются через `hk` (устанавлива�
 
 ## Демо
 
-После реализации здесь появится короткая запись asciinema: создание типа встречи, бронирование гостем и появление записи в списке организатора.
+Короткая запись терминала: создание типа встречи, бронирование гостем и появление записи в списке организатора.
+
+- [docs/demo.cast](docs/demo.cast) — запись в формате asciinema v2; воспроизвести локально: `asciinema play docs/demo.cast`.
 
 ---
 

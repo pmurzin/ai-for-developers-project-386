@@ -9,7 +9,12 @@ import (
 	ht "github.com/ogen-go/ogen/http"
 	"github.com/ogen-go/ogen/middleware"
 	"github.com/ogen-go/ogen/ogenerrors"
+	"github.com/ogen-go/ogen/ogenregex"
 )
+
+var regexMap = map[string]ogenregex.Regexp{
+	"^\\d{4}-\\d{2}-\\d{2}$": ogenregex.MustCompile("^\\d{4}-\\d{2}-\\d{2}$"),
+}
 
 type (
 	optionFunc[C any] func(*C)

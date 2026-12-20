@@ -52,3 +52,20 @@ func (s *Store) ListMeetingTypes() []domain.MeetingType {
 	}
 	return result
 }
+
+// GetMeetingType returns a meeting type by id.
+func (s *Store) GetMeetingType(id uuid.UUID) (domain.MeetingType, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	meetingType, ok := s.meetingTypes[id]
+	return meetingType, ok
+}
+
+// Bookings returns a snapshot of all bookings.
+func (s *Store) Bookings() []domain.Booking {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return []domain.Booking{}
+}

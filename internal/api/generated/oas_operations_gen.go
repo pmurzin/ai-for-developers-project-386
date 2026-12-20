@@ -9,5 +9,6 @@ const (
 	CreateMeetingTypeOperation   OperationName = "CreateMeetingType"
 	GetOrganizerProfileOperation OperationName = "GetOrganizerProfile"
 	HealthzOperation             OperationName = "Healthz"
+	ListAvailableSlotsOperation  OperationName = "ListAvailableSlots"
 	ListMeetingTypesOperation    OperationName = "ListMeetingTypes"
 )

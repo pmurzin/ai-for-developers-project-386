@@ -45,6 +45,15 @@ export type OrganizerProfile = {
     durationStepMinutes: number;
 };
 
+export type Slot = {
+    start: string;
+    end: string;
+};
+
+export type SlotList = {
+    items: Array<Slot>;
+};
+
 export type ListMeetingTypesData = {
     body?: never;
     path?: never;
@@ -94,6 +103,36 @@ export type CreateMeetingTypeResponses = {
 };
 
 export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];
+
+export type ListAvailableSlotsData = {
+    body?: never;
+    path: {
+        meetingTypeId: string;
+    };
+    query?: {
+        from?: string;
+        to?: string;
+    };
+    url: '/api/v1/meeting-types/{meetingTypeId}/slots';
+};
+
+export type ListAvailableSlotsErrors = {
+    /**
+     * An unexpected error response.
+     */
+    default: ApiError;
+};
+
+export type ListAvailableSlotsError = ListAvailableSlotsErrors[keyof ListAvailableSlotsErrors];
+
+export type ListAvailableSlotsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: SlotList;
+};
+
+export type ListAvailableSlotsResponse = ListAvailableSlotsResponses[keyof ListAvailableSlotsResponses];
 
 export type GetOrganizerProfileData = {
     body?: never;

@@ -31,3 +31,18 @@ op createMeetingType(@body body: CreateMeetingTypeRequest): {
   @statusCode statusCode: 201;
   @body body: MeetingType;
 } | ApiError;
+
+@route("/api/v1/meeting-types/{meetingTypeId}/slots")
+@get
+@operationId("listAvailableSlots")
+op listAvailableSlots(
+  @path
+  @format("uuid")
+  meetingTypeId: string,
+  @query
+  @pattern("^\\d{4}-\\d{2}-\\d{2}$")
+  from?: string,
+  @query
+  @pattern("^\\d{4}-\\d{2}-\\d{2}$")
+  to?: string,
+): SlotList | ApiError;

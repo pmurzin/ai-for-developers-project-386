@@ -61,8 +61,9 @@ func (s *ApiErrorStatusCode) SetResponse(val ApiError) {
 	s.Response = val
 }
 
-func (*ApiErrorStatusCode) createMeetingTypeRes() {}
-func (*ApiErrorStatusCode) listMeetingTypesRes()  {}
+func (*ApiErrorStatusCode) createMeetingTypeRes()  {}
+func (*ApiErrorStatusCode) listAvailableSlotsRes() {}
+func (*ApiErrorStatusCode) listMeetingTypesRes()   {}
 
 // Ref: #/components/schemas/CreateMeetingTypeRequest
 type CreateMeetingTypeRequest struct {
@@ -298,6 +299,52 @@ func (s *MeetingTypeList) SetItems(val []MeetingType) {
 
 func (*MeetingTypeList) listMeetingTypesRes() {}
 
+// NewOptString returns new OptString with value set to v.
+func NewOptString(v string) OptString {
+	return OptString{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptString is optional string.
+type OptString struct {
+	Value string
+	Set   bool
+}
+
+// IsSet returns true if OptString was set.
+func (o OptString) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptString) Reset() {
+	var v string
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptString) SetTo(v string) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptString) Get() (v string, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // Ref: #/components/schemas/OrganizerProfile
 type OrganizerProfile struct {
 	Timezone            string  `json:"timezone"`
@@ -400,3 +447,46 @@ func (s *OrganizerProfile) SetMaxDurationMinutes(val int32) {
 func (s *OrganizerProfile) SetDurationStepMinutes(val int32) {
 	s.DurationStepMinutes = val
 }
+
+// Ref: #/components/schemas/Slot
+type Slot struct {
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+}
+
+// GetStart returns the value of Start.
+func (s *Slot) GetStart() time.Time {
+	return s.Start
+}
+
+// GetEnd returns the value of End.
+func (s *Slot) GetEnd() time.Time {
+	return s.End
+}
+
+// SetStart sets the value of Start.
+func (s *Slot) SetStart(val time.Time) {
+	s.Start = val
+}
+
+// SetEnd sets the value of End.
+func (s *Slot) SetEnd(val time.Time) {
+	s.End = val
+}
+
+// Ref: #/components/schemas/SlotList
+type SlotList struct {
+	Items []Slot `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *SlotList) GetItems() []Slot {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *SlotList) SetItems(val []Slot) {
+	s.Items = val
+}
+
+func (*SlotList) listAvailableSlotsRes() {}

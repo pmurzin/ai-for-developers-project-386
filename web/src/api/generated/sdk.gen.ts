@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateMeetingTypeData, CreateMeetingTypeErrors, CreateMeetingTypeResponses, GetOrganizerProfileData, GetOrganizerProfileResponses, HealthzData, HealthzResponses, ListMeetingTypesData, ListMeetingTypesErrors, ListMeetingTypesResponses } from './types.gen';
+import type { CreateMeetingTypeData, CreateMeetingTypeErrors, CreateMeetingTypeResponses, GetOrganizerProfileData, GetOrganizerProfileResponses, HealthzData, HealthzResponses, ListAvailableSlotsData, ListAvailableSlotsErrors, ListAvailableSlotsResponses, ListMeetingTypesData, ListMeetingTypesErrors, ListMeetingTypesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -28,6 +28,8 @@ export const createMeetingType = <ThrowOnError extends boolean = false>(options:
         ...options.headers
     }
 });
+
+export const listAvailableSlots = <ThrowOnError extends boolean = false>(options: Options<ListAvailableSlotsData, ThrowOnError>): RequestResult<ListAvailableSlotsResponses, ListAvailableSlotsErrors, ThrowOnError> => (options.client ?? client).get<ListAvailableSlotsResponses, ListAvailableSlotsErrors, ThrowOnError>({ url: '/api/v1/meeting-types/{meetingTypeId}/slots', ...options });
 
 export const getOrganizerProfile = <ThrowOnError extends boolean = false>(options?: Options<GetOrganizerProfileData, ThrowOnError>): RequestResult<GetOrganizerProfileResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetOrganizerProfileResponses, unknown, ThrowOnError>({ url: '/api/v1/organizer', ...options });
 

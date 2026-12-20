@@ -55,3 +55,12 @@ model CreateMeetingTypeRequest {
 model MeetingTypeList {
   items: MeetingType[];
 }
+
+model Slot {
+  start: utcDateTime;
+  end: utcDateTime;
+}
+
+model SlotList {
+  items: Slot[];
+}

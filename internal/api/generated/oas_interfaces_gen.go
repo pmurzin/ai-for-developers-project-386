@@ -5,6 +5,10 @@ type CreateMeetingTypeRes interface {
 	createMeetingTypeRes()
 }
 
+type ListAvailableSlotsRes interface {
+	listAvailableSlotsRes()
+}
+
 type ListMeetingTypesRes interface {
 	listMeetingTypesRes()
 }

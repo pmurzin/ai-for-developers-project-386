@@ -34,6 +34,13 @@ func (UnimplementedHandler) Healthz(ctx context.Context) (r *Health, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
+// ListAvailableSlots implements listAvailableSlots operation.
+//
+// GET /api/v1/meeting-types/{meetingTypeId}/slots
+func (UnimplementedHandler) ListAvailableSlots(ctx context.Context, params ListAvailableSlotsParams) (r ListAvailableSlotsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListMeetingTypes implements listMeetingTypes operation.
 //
 // GET /api/v1/meeting-types

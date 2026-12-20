@@ -4,19 +4,26 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createMeetingType, getOrganizerProfile, listMeetingTypes } from "./api/generated";
-import type { MeetingType, OrganizerProfile } from "./api/generated";
+import {
+  createMeetingType,
+  getOrganizerProfile,
+  listAvailableSlots,
+  listMeetingTypes,
+} from "./api/generated";
+import type { MeetingType, OrganizerProfile, Slot } from "./api/generated";
 import { App } from "./App";
 
 vi.mock("./api/generated", () => ({
   listMeetingTypes: vi.fn<typeof import("./api/generated").listMeetingTypes>(),
   getOrganizerProfile: vi.fn<typeof import("./api/generated").getOrganizerProfile>(),
   createMeetingType: vi.fn<typeof import("./api/generated").createMeetingType>(),
+  listAvailableSlots: vi.fn<typeof import("./api/generated").listAvailableSlots>(),
 }));
 
 const mockedListMeetingTypes = vi.mocked(listMeetingTypes);
 const mockedGetOrganizerProfile = vi.mocked(getOrganizerProfile);
 const mockedCreateMeetingType = vi.mocked(createMeetingType);
+const mockedListAvailableSlots = vi.mocked(listAvailableSlots);
 
 const EMPTY_RESPONSE = { data: { items: [] }, error: undefined };
 const LOAD_ERROR_MESSAGE = "Не удалось выполнить запрос. Попробуйте ещё раз";
@@ -64,6 +71,8 @@ beforeEach(() => {
   mockedGetOrganizerProfile.mockReset();
   mockedGetOrganizerProfile.mockResolvedValue(PROFILE_RESPONSE);
   mockedCreateMeetingType.mockReset();
+  mockedListAvailableSlots.mockReset();
+  mockedListAvailableSlots.mockResolvedValue({ data: { items: [] }, error: undefined });
 });
 
 afterEach(() => {
@@ -415,5 +424,184 @@ describe("App", () => {
     expectHomeLink();
     expect(document.title).toBe("Страница не найдена — Календарь звонков");
     expect(mockedListMeetingTypes).not.toHaveBeenCalled();
+  });
+});
+
+const SLOT_1030: Slot = {
+  start: "2026-12-09T10:30:00Z",
+  end: "2026-12-09T11:00:00Z",
+};
+const SLOT_1100: Slot = {
+  start: "2026-12-09T11:00:00Z",
+  end: "2026-12-09T11:30:00Z",
+};
+
+function mockWizardReady() {
+  mockedGetOrganizerProfile.mockResolvedValue(PROFILE_RESPONSE);
+  mockedListMeetingTypes.mockResolvedValue({
+    data: { items: [CONSULTATION] },
+    error: undefined,
+  });
+}
+
+async function openDateTimeStep(user: ReturnType<typeof userEvent.setup>) {
+  renderAt("/book");
+  await screen.findByRole("radio", { name: /Консультация/ });
+  await user.click(screen.getByRole("radio", { name: /Консультация/ }));
+  await user.click(screen.getByRole("button", { name: "Далее" }));
+}
+
+describe("Book wizard", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
+    mockWizardReady();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the type step with radio details and disabled next until selection", async () => {
+    const user = userEvent.setup();
+    renderAt("/book");
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Консультация" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Разбор задачи")).toBeInTheDocument();
+    expect(screen.getByText("30 мин")).toBeInTheDocument();
+    expect(screen.getByText("Тип встречи")).toBeInTheDocument();
+    expect(screen.getByText("Дата и время")).toBeInTheDocument();
+    expect(screen.getByText("Данные гостя")).toBeInTheDocument();
+    expect(screen.getByText("Подтверждение")).toBeInTheDocument();
+    expect(document.title).toBe("Запись на звонок — Календарь звонков");
+
+    const nextButton = screen.getByRole("button", { name: "Далее" });
+    expect(nextButton).toBeDisabled();
+
+    await user.click(screen.getByRole("radio", { name: /Консультация/ }));
+    expect(nextButton).toBeEnabled();
+
+    await user.click(nextButton);
+    expect(screen.getByText("Выберите день, чтобы увидеть свободные слоты")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Назад" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Далее" })).toBeDisabled();
+    expect(mockedListAvailableSlots).not.toHaveBeenCalled();
+  });
+
+  it("shows 14 days, disables weekends and goes back to type selection", async () => {
+    const user = userEvent.setup();
+    await openDateTimeStep(user);
+
+    expect(screen.getByRole("radio", { name: "ср, 9 дек" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "чт, 10 дек" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "пт, 11 дек" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "сб, 12 дек" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "вс, 13 дек" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "вт, 22 дек" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "ср, 23 дек" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Назад" }));
+    expect(screen.getByRole("radio", { name: /Консультация/ })).toBeInTheDocument();
+    expect(
+      screen.queryByText("Выберите день, чтобы увидеть свободные слоты"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("loads slots for the selected day, applies selection and refetches another day", async () => {
+    const user = userEvent.setup();
+    mockedListAvailableSlots.mockImplementation(async ({ query }) => {
+      if (query?.from === "2026-12-10") {
+        return {
+          data: {
+            items: [
+              {
+                start: "2026-12-10T09:00:00Z",
+                end: "2026-12-10T09:30:00Z",
+              },
+            ],
+          },
+          error: undefined,
+        };
+      }
+      return { data: { items: [SLOT_1030, SLOT_1100] }, error: undefined };
+    });
+
+    await openDateTimeStep(user);
+    await user.click(screen.getByRole("radio", { name: "ср, 9 дек" }));
+
+    const slotButton = await screen.findByRole("button", { name: "10:30 UTC" });
+    expect(screen.getByRole("button", { name: "11:00 UTC" })).toBeInTheDocument();
+    expect(mockedListAvailableSlots).toHaveBeenCalledWith({
+      path: { meetingTypeId: CONSULTATION.id },
+      query: { from: "2026-12-09", to: "2026-12-09" },
+    });
+    expect(screen.getByRole("button", { name: "Далее" })).toBeDisabled();
+
+    await user.click(slotButton);
+    expect(slotButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Далее" })).toBeEnabled();
+
+    await user.click(screen.getByRole("radio", { name: "чт, 10 дек" }));
+    expect(await screen.findByRole("button", { name: "09:00 UTC" })).toBeInTheDocument();
+    expect(mockedListAvailableSlots).toHaveBeenLastCalledWith({
+      path: { meetingTypeId: CONSULTATION.id },
+      query: { from: "2026-12-10", to: "2026-12-10" },
+    });
+    expect(screen.getByRole("button", { name: "Далее" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "09:00 UTC" }));
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    expect(
+      screen.getByText("Шаг «Данные гостя» появится в следующем обновлении."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a loader while slots are loading", async () => {
+    const user = userEvent.setup();
+    mockedListAvailableSlots.mockReturnValue(new Promise<never>(() => {}));
+
+    await openDateTimeStep(user);
+    await user.click(screen.getByRole("radio", { name: "ср, 9 дек" }));
+
+    expect(await screen.findByText("Загрузка слотов…")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("shows a fallback error and retries loading slots", async () => {
+    const user = userEvent.setup();
+    mockedListAvailableSlots.mockResolvedValueOnce({
+      data: undefined,
+      error: { code: "INTERNAL_ERROR", message: "Внутренняя ошибка сервера" },
+    });
+
+    await openDateTimeStep(user);
+    await user.click(screen.getByRole("radio", { name: "ср, 9 дек" }));
+
+    expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByText("Ошибка загрузки")).toBeInTheDocument();
+
+    mockedListAvailableSlots.mockResolvedValueOnce({
+      data: { items: [SLOT_1030] },
+      error: undefined,
+    });
+    await user.click(screen.getByRole("button", { name: "Повторить" }));
+
+    expect(await screen.findByRole("button", { name: "10:30 UTC" })).toBeInTheDocument();
+    expect(mockedListAvailableSlots).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a fallback error when the organizer profile fails to load", async () => {
+    mockedGetOrganizerProfile.mockResolvedValueOnce({
+      data: undefined,
+      error: new Error("boom"),
+    });
+
+    renderAt("/book");
+
+    expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByText("Ошибка загрузки")).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Консультация/ })).not.toBeInTheDocument();
   });
 });

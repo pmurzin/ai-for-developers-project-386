@@ -19,3 +19,10 @@ var _ Handler = UnimplementedHandler{}
 func (UnimplementedHandler) Healthz(ctx context.Context) (r *Health, _ error) {
 	return r, ht.ErrNotImplemented
 }
+
+// ListMeetingTypes implements listMeetingTypes operation.
+//
+// GET /api/v1/meeting-types
+func (UnimplementedHandler) ListMeetingTypes(ctx context.Context) (r ListMeetingTypesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}

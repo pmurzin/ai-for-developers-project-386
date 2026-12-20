@@ -1,5 +1,6 @@
 import "@typespec/http";
 import "@typespec/openapi";
+import "./models.tsp";
 
 using Http;
 using OpenAPI;
@@ -16,3 +17,8 @@ op health(): Health;
 model Health {
   status: "ok";
 }
+
+@route("/api/v1/meeting-types")
+@get
+@operationId("listMeetingTypes")
+op listMeetingTypes(): MeetingTypeList | ApiError;

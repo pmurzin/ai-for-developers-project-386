@@ -94,11 +94,11 @@ description = "Type-check the frontend"
 run = "npm run typecheck -w web"
 
 [tasks.test]
-description = "Run Go and frontend smoke tests"
+description = "Run Go (with race detector) and frontend tests"
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
-go test ./...
+go test -race ./...
 npm run test -w web
 """
 

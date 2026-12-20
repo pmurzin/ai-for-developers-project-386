@@ -4,9 +4,53 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}` | (string & {});
 };
 
+export type ApiError = {
+    code: ErrorCode;
+    message: string;
+};
+
+export type ErrorCode = 'VALIDATION_ERROR' | 'SLOT_OUT_OF_WINDOW' | 'MEETING_TYPE_NOT_FOUND' | 'SLOT_TAKEN' | 'NOT_FOUND' | 'INTERNAL_ERROR';
+
 export type Health = {
     status: 'ok';
 };
+
+export type MeetingType = {
+    id: string;
+    title: string;
+    description: string;
+    durationMinutes: number;
+    createdAt: string;
+};
+
+export type MeetingTypeList = {
+    items: Array<MeetingType>;
+};
+
+export type ListMeetingTypesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/meeting-types';
+};
+
+export type ListMeetingTypesErrors = {
+    /**
+     * An unexpected error response.
+     */
+    default: ApiError;
+};
+
+export type ListMeetingTypesError = ListMeetingTypesErrors[keyof ListMeetingTypesErrors];
+
+export type ListMeetingTypesResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: MeetingTypeList;
+};
+
+export type ListMeetingTypesResponse = ListMeetingTypesResponses[keyof ListMeetingTypesResponses];
 
 export type HealthzData = {
     body?: never;

@@ -3,8 +3,135 @@
 package api
 
 import (
+	"time"
+	"uuid"
+
 	"github.com/go-faster/errors"
 )
+
+// Ref: #/components/schemas/ApiError
+type ApiError struct {
+	Code    ErrorCode `json:"code"`
+	Message string    `json:"message"`
+}
+
+// GetCode returns the value of Code.
+func (s *ApiError) GetCode() ErrorCode {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ApiError) GetMessage() string {
+	return s.Message
+}
+
+// SetCode sets the value of Code.
+func (s *ApiError) SetCode(val ErrorCode) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ApiError) SetMessage(val string) {
+	s.Message = val
+}
+
+// ApiErrorStatusCode wraps ApiError with StatusCode.
+type ApiErrorStatusCode struct {
+	StatusCode int
+	Response   ApiError
+}
+
+// GetStatusCode returns the value of StatusCode.
+func (s *ApiErrorStatusCode) GetStatusCode() int {
+	return s.StatusCode
+}
+
+// GetResponse returns the value of Response.
+func (s *ApiErrorStatusCode) GetResponse() ApiError {
+	return s.Response
+}
+
+// SetStatusCode sets the value of StatusCode.
+func (s *ApiErrorStatusCode) SetStatusCode(val int) {
+	s.StatusCode = val
+}
+
+// SetResponse sets the value of Response.
+func (s *ApiErrorStatusCode) SetResponse(val ApiError) {
+	s.Response = val
+}
+
+func (*ApiErrorStatusCode) listMeetingTypesRes() {}
+
+// Ref: #/components/schemas/ErrorCode
+type ErrorCode string
+
+const (
+	ErrorCodeVALIDATIONERROR     ErrorCode = "VALIDATION_ERROR"
+	ErrorCodeSLOTOUTOFWINDOW     ErrorCode = "SLOT_OUT_OF_WINDOW"
+	ErrorCodeMEETINGTYPENOTFOUND ErrorCode = "MEETING_TYPE_NOT_FOUND"
+	ErrorCodeSLOTTAKEN           ErrorCode = "SLOT_TAKEN"
+	ErrorCodeNOTFOUND            ErrorCode = "NOT_FOUND"
+	ErrorCodeINTERNALERROR       ErrorCode = "INTERNAL_ERROR"
+)
+
+// AllValues returns all ErrorCode values.
+func (ErrorCode) AllValues() []ErrorCode {
+	return []ErrorCode{
+		ErrorCodeVALIDATIONERROR,
+		ErrorCodeSLOTOUTOFWINDOW,
+		ErrorCodeMEETINGTYPENOTFOUND,
+		ErrorCodeSLOTTAKEN,
+		ErrorCodeNOTFOUND,
+		ErrorCodeINTERNALERROR,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ErrorCode) MarshalText() ([]byte, error) {
+	switch s {
+	case ErrorCodeVALIDATIONERROR:
+		return []byte(s), nil
+	case ErrorCodeSLOTOUTOFWINDOW:
+		return []byte(s), nil
+	case ErrorCodeMEETINGTYPENOTFOUND:
+		return []byte(s), nil
+	case ErrorCodeSLOTTAKEN:
+		return []byte(s), nil
+	case ErrorCodeNOTFOUND:
+		return []byte(s), nil
+	case ErrorCodeINTERNALERROR:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ErrorCode) UnmarshalText(data []byte) error {
+	switch ErrorCode(data) {
+	case ErrorCodeVALIDATIONERROR:
+		*s = ErrorCodeVALIDATIONERROR
+		return nil
+	case ErrorCodeSLOTOUTOFWINDOW:
+		*s = ErrorCodeSLOTOUTOFWINDOW
+		return nil
+	case ErrorCodeMEETINGTYPENOTFOUND:
+		*s = ErrorCodeMEETINGTYPENOTFOUND
+		return nil
+	case ErrorCodeSLOTTAKEN:
+		*s = ErrorCodeSLOTTAKEN
+		return nil
+	case ErrorCodeNOTFOUND:
+		*s = ErrorCodeNOTFOUND
+		return nil
+	case ErrorCodeINTERNALERROR:
+		*s = ErrorCodeINTERNALERROR
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/Health
 type Health struct {
@@ -54,3 +181,79 @@ func (s *HealthStatus) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Ref: #/components/schemas/MeetingType
+type MeetingType struct {
+	ID              uuid.UUID `json:"id"`
+	Title           string    `json:"title"`
+	Description     string    `json:"description"`
+	DurationMinutes int32     `json:"durationMinutes"`
+	CreatedAt       time.Time `json:"createdAt"`
+}
+
+// GetID returns the value of ID.
+func (s *MeetingType) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *MeetingType) GetTitle() string {
+	return s.Title
+}
+
+// GetDescription returns the value of Description.
+func (s *MeetingType) GetDescription() string {
+	return s.Description
+}
+
+// GetDurationMinutes returns the value of DurationMinutes.
+func (s *MeetingType) GetDurationMinutes() int32 {
+	return s.DurationMinutes
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *MeetingType) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *MeetingType) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *MeetingType) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetDescription sets the value of Description.
+func (s *MeetingType) SetDescription(val string) {
+	s.Description = val
+}
+
+// SetDurationMinutes sets the value of DurationMinutes.
+func (s *MeetingType) SetDurationMinutes(val int32) {
+	s.DurationMinutes = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *MeetingType) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/MeetingTypeList
+type MeetingTypeList struct {
+	Items []MeetingType `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *MeetingTypeList) GetItems() []MeetingType {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *MeetingTypeList) SetItems(val []MeetingType) {
+	s.Items = val
+}
+
+func (*MeetingTypeList) listMeetingTypesRes() {}

@@ -1,45 +1,36 @@
 import { Container } from "@mantine/core";
-import { type ReactNode, useEffect } from "react";
+import { useEffect } from "react";
+import { Route, Routes, useLocation } from "react-router";
 
-import { APP_NAME } from "./appMeta";
+import { titleForPath } from "./appMeta";
+import { BookPage } from "./pages/BookPage";
 import { HomePage } from "./pages/HomePage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 
-type ResolvedPage = {
-  title: string;
-  content: ReactNode;
-};
-
-function placeholderPage(title: string, description?: string): ResolvedPage {
-  return {
-    title: `${title} — ${APP_NAME}`,
-    content: <PlaceholderPage title={title} description={description} />,
-  };
-}
-
-function resolvePage(pathname: string): ResolvedPage {
-  switch (pathname) {
-    case "/":
-      return { title: APP_NAME, content: <HomePage /> };
-    case "/book":
-      return placeholderPage("Запись на звонок", "Страница записи скоро появится");
-    case "/organizer":
-      return placeholderPage("Кабинет организатора", "Кабинет организатора скоро появится");
-    default:
-      return placeholderPage("Страница не найдена");
-  }
-}
-
 export function App() {
-  const page = resolvePage(window.location.pathname);
+  const location = useLocation();
+  const title = titleForPath(location.pathname);
 
   useEffect(() => {
-    document.title = page.title;
-  }, [page.title]);
+    document.title = title;
+  }, [title]);
 
   return (
     <Container size="sm" py="xl">
-      {page.content}
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/book" element={<BookPage />} />
+        <Route
+          path="/organizer"
+          element={
+            <PlaceholderPage
+              title="Кабинет организатора"
+              description="Кабинет организатора скоро появится"
+            />
+          }
+        />
+        <Route path="*" element={<PlaceholderPage title="Страница не найдена" />} />
+      </Routes>
     </Container>
   );
 }

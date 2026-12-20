@@ -10,18 +10,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pmurzin/ai-for-developers-project-386/internal/api/apierrors"
 	api "github.com/pmurzin/ai-for-developers-project-386/internal/api/generated"
 )
 
 // New builds the application HTTP handler.
 func New(handler api.Handler, staticFS fs.FS, logger *slog.Logger) (http.Handler, error) {
-	apiServer, err := api.NewServer(handler)
+	apiServer, err := api.NewServer(handler,
+		api.WithErrorHandler(apierrors.ErrorHandler(logger)),
+		api.WithNotFound(apierrors.NotFound),
+		api.WithMethodNotAllowed(apierrors.MethodNotAllowed),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("create API server: %w", err)
 	}
 
 	mux := http.NewServeMux()
 	mux.Handle("/healthz", apiServer)
+	mux.Handle("/api", apiServer)
+	mux.Handle("/api/", apiServer)
 	mux.Handle("/", staticHandler(staticFS))
 
 	return logRequests(mux, logger), nil

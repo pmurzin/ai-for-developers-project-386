@@ -12,7 +12,7 @@ mise run setup         # npm ci
 mise run dev           # API :8080 и Vite :5173 как daemons
 
 mise run check         # обязательная агрегатная проверка перед завершением задачи
-mise run test          # go test ./... + Vitest
+mise run test          # go test -race ./... + Vitest
 mise run lint          # golangci-lint + oxlint + arbitre
 mise run format:check  # golangci-lint fmt --diff + oxfmt --check
 mise run typecheck     # tsc -b
@@ -28,14 +28,14 @@ Dev-процессы: `mise daemons status`, `mise daemons logs api`, `mise daem
 
 ## Структура
 
-- `api/*.tsp` — единственный источник правды по API (TypeSpec); сейчас в контракте только `GET /healthz`.
+- `api/*.tsp` — единственный источник правды по API (TypeSpec); сейчас в контракте `GET /healthz` и `GET /api/v1/meeting-types`.
 - `openapi/openapi.yaml` — сгенерированная OpenAPI-спецификация.
 - `internal/api/generated/` — сгенерированный ogen-сервер; `internal/api/handlers/` — реализация `api.Handler`.
 - `internal/app/` — сборка `http.ServeMux`, статика, SPA-fallback и smoke-тесты.
 - `cmd/server/main.go` — точка входа; `internal/web/` — `//go:embed all:dist` для статики.
 - `web/src/` — React + TypeScript + Vite + Mantine; `web/src/api/generated/` — сгенерированный hey-api SDK.
 - `mise.toml` / `mise.lock` — инструменты, daemons и задачи; `hk.pkl` — Git-хуки; `.github/workflows/ci.yml` — CI.
-- Бизнес-эндпоинты, слоты и in-memory хранилище из README — следующие шаги, а не текущий каркас.
+- Остальные бизнес-эндпоинты, слоты, брони и кабинет организатора из README — следующие шаги, а не текущий срез.
 
 ## Правила
 

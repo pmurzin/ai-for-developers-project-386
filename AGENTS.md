@@ -42,6 +42,7 @@ Dev-процессы: `mise daemons status`, `mise daemons logs api`, `mise daem
 - Не редактируйте вручную `openapi/openapi.yaml`, `internal/api/generated/**` и `web/src/api/generated/**`: меняйте `api/*.tsp` и запускайте `mise run api:generate`. Сгенерированные файлы коммитятся вместе с контрактом.
 - Бизнес-эндпоинты версионируются в `/api/v1/...`; параметры слотов и формат ошибок описаны в README.
 - Коммиты — Conventional Commits: `<type>(<scope>): <описание>`, типы `build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test`. Правило проверяет `commit-msg` hook.
+- Коммит ссылается на тикет: в конце заголовка указывайте номер issue в скобках, например `feat: запись на свободный слот (#12)`.
 - `pre-commit` запускает быстрые проверки `hk`, `pre-push` — `mise run check`; аварийный обход — `HK=0 git commit ...` только в исключительных случаях.
 - Не изменяйте `.github/workflows/hexlet-check.yml` и не переименовывайте репозиторий.
 - Перед коммитом должен проходить `mise run check`; если меняли контракт — дополнительно `mise run api:check`.

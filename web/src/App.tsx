@@ -4,10 +4,12 @@ import { type ReactNode, useEffect } from "react";
 import { APP_NAME } from "./appMeta";
 import { HomePage } from "./pages/HomePage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { OrganizerPrototype } from "./prototypes/organizer/OrganizerPrototype";
 
 type ResolvedPage = {
   title: string;
   content: ReactNode;
+  wide?: boolean;
 };
 
 function placeholderPage(title: string, description?: string): ResolvedPage {
@@ -23,8 +25,18 @@ function resolvePage(pathname: string): ResolvedPage {
       return { title: APP_NAME, content: <HomePage /> };
     case "/book":
       return placeholderPage("Запись на звонок", "Страница записи скоро появится");
-    case "/organizer":
+    case "/organizer": {
+      // PROTOTYPE: /organizer?variant=A|B|C в dev-режиме показывает варианты кабинета.
+      const variant = new URLSearchParams(window.location.search).get("variant");
+      if (import.meta.env.DEV && variant) {
+        return {
+          title: `Кабинет организатора — ${APP_NAME}`,
+          content: <OrganizerPrototype initialVariant={variant} />,
+          wide: true,
+        };
+      }
       return placeholderPage("Кабинет организатора", "Кабинет организатора скоро появится");
+    }
     default:
       return placeholderPage("Страница не найдена");
   }
@@ -38,7 +50,7 @@ export function App() {
   }, [page.title]);
 
   return (
-    <Container size="sm" py="xl">
+    <Container size={page.wide ? "xl" : "sm"} py="xl">
       {page.content}
     </Container>
   );

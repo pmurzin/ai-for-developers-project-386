@@ -37,7 +37,7 @@ Vite проксирует `/api` и `/healthz` на `http://127.0.0.1:8080`. В 
 | `mise run setup` | Устанавливает npm-зависимости (`npm ci`) |
 | `mise run dev` | Запускает API и frontend как daemons |
 | `mise run check` | Агрегатная проверка: `api:check`, формат, линтеры, типы, сборка, smoke-тесты |
-| `mise run test` | `go test ./...` и Vitest |
+| `mise run test` | `go test -race ./...` и Vitest |
 | `mise run lint` | `golangci-lint`, `oxlint`, `arbitre` |
 | `mise run format:check` | Проверка форматирования Go и TypeScript |
 | `mise run typecheck` | `tsc -b` для фронтенда |

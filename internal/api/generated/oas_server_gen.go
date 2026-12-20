@@ -12,6 +12,10 @@ type Handler interface {
 	//
 	// GET /healthz
 	Healthz(ctx context.Context) (*Health, error)
+	// ListMeetingTypes implements listMeetingTypes operation.
+	//
+	// GET /api/v1/meeting-types
+	ListMeetingTypes(ctx context.Context) (ListMeetingTypesRes, error)
 }
 
 // Server implements http server based on OpenAPI v3 specification and

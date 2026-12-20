@@ -14,6 +14,8 @@ import (
 	"uuid"
 
 	api "github.com/pmurzin/ai-for-developers-project-386/internal/api/generated"
+	"github.com/pmurzin/ai-for-developers-project-386/internal/api/handlers"
+	"github.com/pmurzin/ai-for-developers-project-386/internal/store"
 )
 
 type mutableClock struct {
@@ -35,11 +37,7 @@ func (c *mutableClock) Set(now time.Time) {
 
 func newServerWithClock(t *testing.T, clock *mutableClock) *httptest.Server {
 	t.Helper()
-	return newTestServer(t, newHandlerWithClock(clock.Now))
-}
-
-func newHandlerWithClock(clock func() time.Time) api.Handler {
-	return newHandlerForTest(clock)
+	return newTestServer(t, handlers.New(store.New(), clock.Now))
 }
 
 func createMeetingTypeForBooking(t *testing.T, client *api.Client, title string, duration int32) api.MeetingType {

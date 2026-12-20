@@ -104,16 +104,21 @@ func mapError(err error) mappedError {
 	}
 }
 
+func writePayload(w http.ResponseWriter, status int, payload []byte) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write(payload)
+}
+
 // Write writes a JSON ApiError response.
 func Write(w http.ResponseWriter, status int, code api.ErrorCode, message string) {
 	payload, err := json.Marshal(api.ApiError{Code: code, Message: message})
 	if err != nil {
-		http.Error(w, `{"code":"INTERNAL_ERROR","message":"Внутренняя ошибка сервера"}`, http.StatusInternalServerError)
+		fallback, _ := json.Marshal(api.ApiError{Code: api.ErrorCodeINTERNALERROR, Message: messageInternalServerError})
+		writePayload(w, http.StatusInternalServerError, fallback)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	_, _ = w.Write(payload)
+	writePayload(w, status, payload)
 }
 
 // ErrorHandler maps domain, validation and unexpected errors to ApiError JSON.

@@ -14,7 +14,7 @@ import {
   TextInput,
   Title,
 } from "@mantine/core";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 
 import {
@@ -27,6 +27,17 @@ import {
   type OrganizerProfile,
   type Slot,
 } from "../api/generated";
+import {
+  addUtcDays,
+  dayLabel,
+  formatUtcDate,
+  formatUtcRange,
+  formatUtcTime,
+  isoWeekday,
+  startOfUtcDay,
+  toDateValue,
+} from "../format";
+import { LoadErrorAlert } from "../LoadErrorAlert";
 import { extractApiErrorMessage, LOAD_ERROR_MESSAGE } from "../messages";
 
 export const BOOK_LOAD_ERROR_MESSAGE = LOAD_ERROR_MESSAGE;
@@ -72,61 +83,6 @@ function hasControlChar(value: string): boolean {
     }
   }
   return false;
-}
-
-const WEEKDAY_SHORT = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
-const MONTH_SHORT = [
-  "янв",
-  "фев",
-  "мар",
-  "апр",
-  "мая",
-  "июн",
-  "июл",
-  "авг",
-  "сен",
-  "окт",
-  "ноя",
-  "дек",
-];
-
-function pad(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-function startOfUtcDay(date: Date): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
-}
-
-function addUtcDays(date: Date, days: number): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + days));
-}
-
-function toDateValue(date: Date): string {
-  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
-}
-
-function isoWeekday(date: Date): number {
-  const weekday = date.getUTCDay();
-  return weekday === 0 ? 7 : weekday;
-}
-
-function dayLabel(date: Date): string {
-  return `${WEEKDAY_SHORT[date.getUTCDay()]}, ${date.getUTCDate()} ${MONTH_SHORT[date.getUTCMonth()]}`;
-}
-
-function formatUtcDate(iso: string): string {
-  const date = new Date(iso);
-  return `${dayLabel(date)} ${date.getUTCFullYear()}`;
-}
-
-function formatUtcTime(iso: string): string {
-  const date = new Date(iso);
-  return `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} UTC`;
-}
-
-function formatUtcRange(startIso: string, endIso: string): string {
-  return `${formatUtcTime(startIso)} – ${formatUtcTime(endIso)}`;
 }
 
 function validateGuestFields(name: string, email: string): GuestErrors {
@@ -191,6 +147,26 @@ type BookingWizardProps = {
   profile: OrganizerProfile;
   items: MeetingType[];
 };
+
+type BookingSummaryProps = {
+  title: string;
+  dateIso: string;
+  timeRange: string;
+  children?: ReactNode;
+};
+
+function BookingSummary({ title, dateIso, timeRange, children }: BookingSummaryProps) {
+  return (
+    <Paper withBorder p="md" radius="md">
+      <Stack gap={4}>
+        <Text fw={600}>{title}</Text>
+        <Text>{formatUtcDate(dateIso)}</Text>
+        <Text>{timeRange}</Text>
+        {children}
+      </Stack>
+    </Paper>
+  );
+}
 
 function BookingWizard({ profile, items }: BookingWizardProps) {
   const [step, setStep] = useState(STEP_TYPE);
@@ -444,18 +420,11 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
           ) : null}
 
           {slotsState.status === "error" ? (
-            <Alert color="red" title="Ошибка загрузки">
-              <Stack gap="sm" align="flex-start">
-                <Text>{LOAD_ERROR_MESSAGE}</Text>
-                <Button variant="light" onClick={retrySlots}>
-                  Повторить
-                </Button>
-              </Stack>
-            </Alert>
+            <LoadErrorAlert message={LOAD_ERROR_MESSAGE} onRetry={retrySlots} />
           ) : null}
 
           {slotsState.status === "ready" && slotsState.items.length === 0 ? (
-            <Alert color="info" title="На ближайшие 14 дней свободных слотов нет">
+            <Alert color="blue" title="На ближайшие 14 дней свободных слотов нет">
               <Stack gap="sm" align="flex-start">
                 <Button variant="light" onClick={chooseAnotherType}>
                   Выбрать другой тип встречи
@@ -528,16 +497,15 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
       <Stepper.Step label="Данные гостя">
         <Stack gap="md" pt="md">
           {selectedType && selectedSlot && selectedDayDate ? (
-            <Paper withBorder p="md" radius="md">
-              <Stack gap={4}>
-                <Text fw={600}>{selectedType.title}</Text>
-                <Text>{formatUtcDate(selectedDayDate)}</Text>
-                <Text>{summaryTimeRange}</Text>
-                <Text size="sm" c="dimmed">
-                  {selectedType.durationMinutes} мин
-                </Text>
-              </Stack>
-            </Paper>
+            <BookingSummary
+              title={selectedType.title}
+              dateIso={selectedDayDate}
+              timeRange={summaryTimeRange}
+            >
+              <Text size="sm" c="dimmed">
+                {selectedType.durationMinutes} мин
+              </Text>
+            </BookingSummary>
           ) : null}
 
           <TextInput
@@ -590,15 +558,14 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
           ) : (
             <>
               {selectedType && selectedSlot && selectedDayDate ? (
-                <Paper withBorder p="md" radius="md">
-                  <Stack gap={4}>
-                    <Text fw={600}>{selectedType.title}</Text>
-                    <Text>{formatUtcDate(selectedDayDate)}</Text>
-                    <Text>{summaryTimeRange}</Text>
-                    <Text>{guestName.trim()}</Text>
-                    <Text>{guestEmail.trim()}</Text>
-                  </Stack>
-                </Paper>
+                <BookingSummary
+                  title={selectedType.title}
+                  dateIso={selectedDayDate}
+                  timeRange={summaryTimeRange}
+                >
+                  <Text>{guestName.trim()}</Text>
+                  <Text>{guestEmail.trim()}</Text>
+                </BookingSummary>
               ) : null}
 
               {submitError ? (
@@ -678,14 +645,7 @@ export function BookPage() {
       ) : null}
 
       {state.status === "error" ? (
-        <Alert color="red" title="Ошибка загрузки">
-          <Stack gap="sm" align="flex-start">
-            <Text>{BOOK_LOAD_ERROR_MESSAGE}</Text>
-            <Button variant="light" onClick={retry}>
-              Повторить
-            </Button>
-          </Stack>
-        </Alert>
+        <LoadErrorAlert message={BOOK_LOAD_ERROR_MESSAGE} onRetry={retry} />
       ) : null}
 
       {state.status === "ready" && state.items.length === 0 ? (

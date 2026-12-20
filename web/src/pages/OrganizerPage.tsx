@@ -26,6 +26,8 @@ import {
   type MeetingType,
   type OrganizerProfile,
 } from "../api/generated";
+import { formatUtcClock, formatUtcDate } from "../format";
+import { LoadErrorAlert } from "../LoadErrorAlert";
 import { extractApiErrorMessage, LOAD_ERROR_MESSAGE } from "../messages";
 
 export const ORGANIZER_LOAD_ERROR_MESSAGE = LOAD_ERROR_MESSAGE;
@@ -62,37 +64,12 @@ function typeColor(title: string): string {
   return palette[hash % palette.length];
 }
 
-function formatCreated(iso: string): string {
-  return new Intl.DateTimeFormat("ru-RU", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(iso));
-}
-
-function formatUtcClock(iso: string): string {
-  const date = new Date(iso);
-  const hours = String(date.getUTCHours()).padStart(2, "0");
-  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
-  return `${hours}:${minutes}`;
-}
-
 function formatBookingRange(startIso: string, endIso: string): string {
-  return `${formatCreated(startIso)}, ${formatUtcClock(startIso)}–${formatUtcClock(endIso)} UTC`;
+  return `${formatUtcDate(startIso)}, ${formatUtcClock(startIso)}–${formatUtcClock(endIso)} UTC`;
 }
 
 function sortBookingsByStart(bookings: Booking[]): Booking[] {
-  const sorted: Booking[] = [];
-  for (const booking of bookings) {
-    const start = new Date(booking.start).getTime();
-    let index = sorted.findIndex((item) => new Date(item.start).getTime() > start);
-    if (index === -1) {
-      index = sorted.length;
-    }
-    sorted.splice(index, 0, booking);
-  }
-  return sorted;
+  return bookings.toSorted((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
 }
 
 function defaultDuration(profile: OrganizerProfile): number {
@@ -328,14 +305,7 @@ export function OrganizerPage() {
       ) : null}
 
       {state.status === "error" ? (
-        <Alert color="red" title="Ошибка загрузки">
-          <Stack gap="sm" align="flex-start">
-            <Text>{ORGANIZER_LOAD_ERROR_MESSAGE}</Text>
-            <Button variant="light" onClick={retry}>
-              Повторить
-            </Button>
-          </Stack>
-        </Alert>
+        <LoadErrorAlert message={ORGANIZER_LOAD_ERROR_MESSAGE} onRetry={retry} />
       ) : null}
 
       {state.status === "ready" ? (
@@ -386,7 +356,7 @@ export function OrganizerPage() {
                           </Table.Td>
                           <Table.Td>{item.description}</Table.Td>
                           <Table.Td>{item.durationMinutes} мин</Table.Td>
-                          <Table.Td>{formatCreated(item.createdAt)}</Table.Td>
+                          <Table.Td>{formatUtcDate(item.createdAt)}</Table.Td>
                         </Table.Tr>
                       ))}
                     </Table.Tbody>

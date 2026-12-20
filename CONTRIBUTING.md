@@ -116,3 +116,5 @@ docs: describe mise workflow
 - `docker` — `mise run docker:smoke`.
 
 `mise-action` устанавливает инструменты из `mise.toml`; action-ы закреплены по полным SHA. `.github/workflows/hexlet-check.yml` не изменяется.
+
+`.github/workflows/release-please.yml` запускается на push в `main`: `googleapis/release-please-action` v5.0.4, закреплённый по SHA, в basic-режиме с `release-type: go` и `token: secrets.GITHUB_TOKEN` ведёт корневой `CHANGELOG.md` в release PR, а после его merge создаёт git-тег `vX.Y.Z` и GitHub Release. Конфиги manifest-режима и version-файл не добавляются. Видимые типы коммитов (`feat`, `fix`, `perf`, `revert`) и breaking changes инициируют релиз; скрытые (`docs`, `chore`, `ci`, `test`, `style`, `build`) без breaking change — нет. В настройках репозитория должно быть включено «Allow GitHub Actions to create and approve pull requests»; PR-события от `GITHUB_TOKEN` могут требовать ручного одобрения workflow run. `info.version` OpenAPI остаётся ручным и независимым от тега, Docker-образ в registry не публикуется.

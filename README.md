@@ -136,6 +136,7 @@
 - Обратно совместимые изменения остаются в `v1`.
 - Ломающие изменения выходят в `/api/v2`; старая версия не ломается.
 - Служебные эндпоинты `/healthz` и `/docs` вне версии.
+- `info.version` меняется вручную и не связан с тегами релизов приложения: release-please ведёт корневой `CHANGELOG.md` и теги `vX.Y.Z`, но TypeSpec, OpenAPI и SDK не трогает.
 
 ### Эндпоинты
 
@@ -278,6 +279,7 @@ mise run api:check
 .
 ├── .github/workflows/
 │   ├── ci.yml                # mise run check и Docker smoke на каждый push
+│   ├── release-please.yml    # release PR, CHANGELOG.md, тег и GitHub Release на push в main
 │   └── hexlet-check.yml      # автоматические тесты Хекслета, не изменяется
 ├── api/                      # TypeSpec-контракт
 ├── openapi/
@@ -474,6 +476,8 @@ mise run build
 - job `check` устанавливает инструменты через `mise-action`, выполняет `npm ci`, устанавливает Chromium с системными зависимостями (`npx playwright install --with-deps chromium`) и запускает `mise run check`;
 - job `docker` собирает образ и выполняет `mise run docker:smoke`;
 - action-ы закреплены по полным SHA.
+
+`.github/workflows/release-please.yml` запускается на push в `main` и использует `googleapis/release-please-action` v5.0.4 (закреплён по SHA) в basic-режиме с `release-type: go`, `token: secrets.GITHUB_TOKEN` и permissions `contents: write`, `issues: write`, `pull-requests: write`. Конфиги manifest-режима и version-файл не нужны: action создаёт release PR с корневым `CHANGELOG.md`, а после его merge — git-тег и GitHub Release. В changelog попадают видимые типы коммитов (`feat`, `fix`, `perf`, `revert`) и breaking changes; скрытые (`docs`, `chore`, `ci`, `test`, `style`, `build`) без breaking change релиз не инициируют. Для работы workflow в настройках репозитория включено «Allow GitHub Actions to create and approve pull requests»; PR-события от `GITHUB_TOKEN` могут требовать ручного одобрения workflow run. Docker-образ в registry не публикуется, `info.version` OpenAPI остаётся ручным.
 
 `.github/workflows/hexlet-check.yml` не изменяется и продолжает запускать автоматические тесты Хекслета.
 

@@ -135,6 +135,8 @@ describe("App", () => {
 
     expect(await screen.findByText(EMPTY_STATE_MESSAGE)).toBeInTheDocument();
     expect(screen.getByText("Организатор ещё не опубликовал доступное время")).toBeInTheDocument();
+    expect(screen.queryByText("Дата и время")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Далее" })).not.toBeInTheDocument();
     expectHomeLink();
     expect(document.title).toBe("Запись на звонок — Календарь звонков");
   });
@@ -189,6 +191,36 @@ describe("App", () => {
     renderAt("/book");
 
     expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Повторить" })).toBeInTheDocument();
+  });
+
+  it("shows the generic fallback for an unknown error code at /book and retries", async () => {
+    const user = userEvent.setup();
+    mockedListMeetingTypes.mockResolvedValueOnce({
+      data: undefined,
+      error: { code: "UNKNOWN_ERROR", message: "Секретная деталь" },
+    } as never);
+
+    renderAt("/book");
+
+    expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText("Секретная деталь")).not.toBeInTheDocument();
+
+    mockedListMeetingTypes.mockResolvedValueOnce(EMPTY_RESPONSE);
+    await user.click(screen.getByRole("button", { name: "Повторить" }));
+    expect(await screen.findByText(EMPTY_STATE_MESSAGE)).toBeInTheDocument();
+  });
+
+  it("shows the generic fallback for a non-JSON response at /book", async () => {
+    mockedListMeetingTypes.mockResolvedValueOnce({
+      data: undefined,
+      error: "<html>Bad Gateway</html>",
+    } as never);
+
+    renderAt("/book");
+
+    expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText("<html>Bad Gateway</html>")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Повторить" })).toBeInTheDocument();
   });
 
@@ -473,6 +505,10 @@ describe("Book wizard", () => {
 
   it("shows the type step with radio details and disabled next until selection", async () => {
     const user = userEvent.setup();
+    mockedListAvailableSlots.mockResolvedValue({
+      data: { items: [SLOT_1030] },
+      error: undefined,
+    });
     renderAt("/book");
 
     expect(
@@ -493,14 +529,23 @@ describe("Book wizard", () => {
     expect(nextButton).toBeEnabled();
 
     await user.click(nextButton);
-    expect(screen.getByText("Выберите день, чтобы увидеть свободные слоты")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Выберите день, чтобы увидеть свободные слоты"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Назад" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Далее" })).toBeDisabled();
-    expect(mockedListAvailableSlots).not.toHaveBeenCalled();
+    expect(mockedListAvailableSlots).toHaveBeenCalledTimes(1);
+    expect(mockedListAvailableSlots).toHaveBeenCalledWith({
+      path: { meetingTypeId: CONSULTATION.id },
+    });
   });
 
   it("shows 14 days, disables weekends and goes back to type selection", async () => {
     const user = userEvent.setup();
+    mockedListAvailableSlots.mockResolvedValue({
+      data: { items: [SLOT_1030] },
+      error: undefined,
+    });
     await openDateTimeStep(user);
 
     expect(screen.getByRole("radio", { name: "ср, 9 дек" })).toBeEnabled();
@@ -518,34 +563,33 @@ describe("Book wizard", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("loads slots for the selected day, applies selection and refetches another day", async () => {
+  it("loads the whole window once, groups slots by day, applies selection and switches days", async () => {
     const user = userEvent.setup();
-    mockedListAvailableSlots.mockImplementation(async ({ query }) => {
-      if (query?.from === "2026-12-10") {
-        return {
-          data: {
-            items: [
-              {
-                start: "2026-12-10T09:00:00Z",
-                end: "2026-12-10T09:30:00Z",
-              },
-            ],
+    mockedListAvailableSlots.mockResolvedValue({
+      data: {
+        items: [
+          SLOT_1030,
+          SLOT_1100,
+          {
+            start: "2026-12-10T09:00:00Z",
+            end: "2026-12-10T09:30:00Z",
           },
-          error: undefined,
-        };
-      }
-      return { data: { items: [SLOT_1030, SLOT_1100] }, error: undefined };
+        ],
+      },
+      error: undefined,
     });
 
     await openDateTimeStep(user);
+    await screen.findByRole("radio", { name: "ср, 9 дек" });
+    expect(mockedListAvailableSlots).toHaveBeenCalledTimes(1);
+    expect(mockedListAvailableSlots).toHaveBeenCalledWith({
+      path: { meetingTypeId: CONSULTATION.id },
+    });
+
     await user.click(screen.getByRole("radio", { name: "ср, 9 дек" }));
 
     const slotButton = await screen.findByRole("button", { name: "10:30 UTC" });
     expect(screen.getByRole("button", { name: "11:00 UTC" })).toBeInTheDocument();
-    expect(mockedListAvailableSlots).toHaveBeenCalledWith({
-      path: { meetingTypeId: CONSULTATION.id },
-      query: { from: "2026-12-09", to: "2026-12-09" },
-    });
     expect(screen.getByRole("button", { name: "Далее" })).toBeDisabled();
 
     await user.click(slotButton);
@@ -554,10 +598,8 @@ describe("Book wizard", () => {
 
     await user.click(screen.getByRole("radio", { name: "чт, 10 дек" }));
     expect(await screen.findByRole("button", { name: "09:00 UTC" })).toBeInTheDocument();
-    expect(mockedListAvailableSlots).toHaveBeenLastCalledWith({
-      path: { meetingTypeId: CONSULTATION.id },
-      query: { from: "2026-12-10", to: "2026-12-10" },
-    });
+    expect(screen.queryByRole("button", { name: "10:30 UTC" })).not.toBeInTheDocument();
+    expect(mockedListAvailableSlots).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Далее" })).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "09:00 UTC" }));
@@ -566,12 +608,60 @@ describe("Book wizard", () => {
     expect(screen.getByLabelText("Email гостя")).toBeInTheDocument();
   });
 
+  it("shows an info alert when no slots are available in the whole window", async () => {
+    const user = userEvent.setup();
+    mockedListAvailableSlots.mockResolvedValue({ data: { items: [] }, error: undefined });
+
+    await openDateTimeStep(user);
+
+    expect(
+      await screen.findByText("На ближайшие 14 дней свободных слотов нет"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("…или загляните позже")).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "ср, 9 дек" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Дата (UTC)")).not.toBeInTheDocument();
+    expect(mockedListAvailableSlots).toHaveBeenCalledTimes(1);
+    expect(mockedListAvailableSlots).toHaveBeenCalledWith({
+      path: { meetingTypeId: CONSULTATION.id },
+    });
+
+    await user.click(screen.getByRole("button", { name: "Выбрать другой тип встречи" }));
+    expect(screen.getByRole("radio", { name: /Консультация/ })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Далее" })).toBeDisabled();
+  });
+
+  it("shows an empty day message while keeping day navigation", async () => {
+    const user = userEvent.setup();
+    mockedListAvailableSlots.mockResolvedValue({
+      data: {
+        items: [
+          {
+            start: "2026-12-10T09:00:00Z",
+            end: "2026-12-10T09:30:00Z",
+          },
+        ],
+      },
+      error: undefined,
+    });
+
+    await openDateTimeStep(user);
+    await user.click(await screen.findByRole("radio", { name: "ср, 9 дек" }));
+
+    expect(
+      screen.getByText("На этот день свободных слотов нет. Попробуйте другой"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "чт, 10 дек" })).toBeEnabled();
+
+    await user.click(screen.getByRole("radio", { name: "чт, 10 дек" }));
+    expect(await screen.findByRole("button", { name: "09:00 UTC" })).toBeInTheDocument();
+    expect(mockedListAvailableSlots).toHaveBeenCalledTimes(1);
+  });
+
   it("shows a loader while slots are loading", async () => {
     const user = userEvent.setup();
     mockedListAvailableSlots.mockReturnValue(new Promise<never>(() => {}));
 
     await openDateTimeStep(user);
-    await user.click(screen.getByRole("radio", { name: "ср, 9 дек" }));
 
     expect(await screen.findByText("Загрузка слотов…")).toBeInTheDocument();
     expect(screen.getByRole("status")).toBeInTheDocument();
@@ -585,7 +675,6 @@ describe("Book wizard", () => {
     });
 
     await openDateTimeStep(user);
-    await user.click(screen.getByRole("radio", { name: "ср, 9 дек" }));
 
     expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
     expect(screen.getByText("Ошибка загрузки")).toBeInTheDocument();
@@ -596,8 +685,28 @@ describe("Book wizard", () => {
     });
     await user.click(screen.getByRole("button", { name: "Повторить" }));
 
+    await screen.findByRole("radio", { name: "ср, 9 дек" });
+    await user.click(screen.getByRole("radio", { name: "ср, 9 дек" }));
     expect(await screen.findByRole("button", { name: "10:30 UTC" })).toBeInTheDocument();
     expect(mockedListAvailableSlots).toHaveBeenCalledTimes(2);
+    expect(mockedListAvailableSlots).toHaveBeenLastCalledWith({
+      path: { meetingTypeId: CONSULTATION.id },
+    });
+  });
+
+  it.each([
+    ["an unknown error code", { code: "UNKNOWN_ERROR", message: "Секретная деталь" }],
+    ["a non-JSON response", "<html>Bad Gateway</html>"],
+    ["a network failure", new Error("network unavailable")],
+  ])("shows the generic fallback for slots on %s", async (_label, error) => {
+    const user = userEvent.setup();
+    mockedListAvailableSlots.mockResolvedValueOnce({ data: undefined, error } as never);
+
+    await openDateTimeStep(user);
+
+    expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText("Секретная деталь")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Повторить" })).toBeInTheDocument();
   });
 
   it("shows a fallback error when the organizer profile fails to load", async () => {
@@ -754,7 +863,6 @@ describe("Book guest and confirmation steps", () => {
     });
     expect(mockedListAvailableSlots).toHaveBeenLastCalledWith({
       path: { meetingTypeId: CONSULTATION.id },
-      query: { from: "2026-12-09", to: "2026-12-09" },
     });
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "10:30 UTC" })).not.toBeInTheDocument();
@@ -808,6 +916,42 @@ describe("Book guest and confirmation steps", () => {
     expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Подтвердить запись" })).toBeInTheDocument();
     expect(screen.getByText("ivan@example.com")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["an unknown error code", { code: "UNKNOWN_ERROR", message: "Секретная деталь" }],
+    ["a non-JSON response", "<html>Bad Gateway</html>"],
+    ["a network failure", new Error("network unavailable")],
+  ])("shows the generic fallback when booking creation fails with %s", async (_label, error) => {
+    const user = userEvent.setup();
+    mockedCreateBooking.mockResolvedValue({ data: undefined, error } as never);
+    await openGuestStep(user);
+
+    await user.type(screen.getByLabelText("Имя гостя"), "Иван");
+    await user.type(screen.getByLabelText("Email гостя"), "ivan@example.com");
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    await user.click(screen.getByRole("button", { name: "Подтвердить запись" }));
+
+    expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
+    expect(screen.queryByText("Секретная деталь")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Подтвердить запись" })).toBeInTheDocument();
+  });
+
+  it("shows the server validation message for a known booking error", async () => {
+    const user = userEvent.setup();
+    mockedCreateBooking.mockResolvedValue({
+      data: undefined,
+      error: { code: "VALIDATION_ERROR", message: "Укажите имя гостя" },
+    });
+    await openGuestStep(user);
+
+    await user.type(screen.getByLabelText("Имя гостя"), "Иван");
+    await user.type(screen.getByLabelText("Email гостя"), "ivan@example.com");
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    await user.click(screen.getByRole("button", { name: "Подтвердить запись" }));
+
+    expect(await screen.findByText("Укажите имя гостя")).toBeInTheDocument();
+    expect(screen.getByLabelText("Имя гостя")).toBeInTheDocument();
   });
 });
 

@@ -29,14 +29,14 @@ Dev-процессы: `mise daemons status`, `mise daemons logs api`, `mise daem
 ## Структура
 
 - `api/*.tsp` — единственный источник правды по API (TypeSpec); сейчас в контракте `GET /healthz`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST|GET /api/v1/bookings`.
-- `openapi/openapi.yaml` — сгенерированная OpenAPI-спецификация.
+- `openapi/openapi.yaml` — сгенерированная OpenAPI-спецификация; `openapi/embed.go` — `//go:embed openapi.yaml` для отдачи `/openapi.yaml`.
 - `internal/api/generated/` — сгенерированный ogen-сервер; `internal/api/handlers/` — реализация `api.Handler`.
 - `internal/domain/` — доменные модели (`Slot`, `Booking`, `Overlaps`), `DefaultCalendarParams`, `Clock` и валидация; `internal/slots/` — сетка слотов, 14-дневное окно, `from`/`to` и доступность; `internal/store/` — in-memory хранилище под `sync.RWMutex`.
-- `internal/app/` — сборка `http.ServeMux`, статика, SPA-fallback и integration-тесты через `httptest` и сгенерированный ogen-клиент.
+- `internal/app/` — сборка `http.ServeMux`, статика, `/docs` со Swagger UI, `/openapi.yaml`, SPA-fallback и integration-тесты через `httptest` и сгенерированный ogen-клиент.
 - `cmd/server/main.go` — точка входа; `internal/web/` — `//go:embed all:dist` для статики.
-- `web/src/` — React + TypeScript + Vite + Mantine; `/book` — мастер выбора типа встречи, даты/времени, данных гостя и подтверждения; `/organizer` — типы встреч и предстоящие встречи; `web/src/api/generated/` — сгенерированный hey-api SDK.
+- `web/src/` — React + TypeScript + Vite + Mantine; `/book` — мастер выбора типа встречи, даты/времени, данных гостя и подтверждения с пустыми состояниями и fallback ошибок; `/organizer` — типы встреч и предстоящие встречи; `web/src/api/generated/` — сгенерированный hey-api SDK.
 - `mise.toml` / `mise.lock` — инструменты, daemons и задачи; `hk.pkl` — Git-хуки; `.github/workflows/ci.yml` — CI.
-- `/docs`, `/openapi.yaml` и демо из README — следующие шаги, а не текущий срез.
+- `docs/demo.cast` — короткая демо-запись asciinema v2, ссылка на неё — в разделе «Демо» README.
 
 ## Правила
 

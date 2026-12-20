@@ -159,8 +159,21 @@ type DayOption = {
 
 type SlotRequest = {
   meetingTypeId: string;
-  day: string;
 };
+
+function groupSlotsByDay(items: Slot[]): Map<string, Slot[]> {
+  const grouped = new Map<string, Slot[]>();
+  for (const slot of items) {
+    const key = toDateValue(new Date(slot.start));
+    const daySlots = grouped.get(key);
+    if (daySlots) {
+      daySlots.push(slot);
+    } else {
+      grouped.set(key, [slot]);
+    }
+  }
+  return grouped;
+}
 
 function buildDays(profile: OrganizerProfile): DayOption[] {
   const today = startOfUtcDay(new Date());
@@ -199,6 +212,10 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
     () => items.find((item) => item.id === selectedTypeId) ?? null,
     [items, selectedTypeId],
   );
+  const slotsByDay = useMemo(
+    () => groupSlotsByDay(slotsState.status === "ready" ? slotsState.items : []),
+    [slotsState],
+  );
 
   useEffect(() => {
     const request = slotRequest;
@@ -208,12 +225,9 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
 
     let cancelled = false;
 
-    async function load(meetingTypeId: string, day: string) {
+    async function load(meetingTypeId: string) {
       try {
-        const result = await listAvailableSlots({
-          path: { meetingTypeId },
-          query: { from: day, to: day },
-        });
+        const result = await listAvailableSlots({ path: { meetingTypeId } });
         if (cancelled) {
           return;
         }
@@ -229,7 +243,7 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
       }
     }
 
-    void load(request.meetingTypeId, request.day);
+    void load(request.meetingTypeId);
     return () => {
       cancelled = true;
     };
@@ -259,13 +273,22 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
     if (!selectedTypeId) {
       return;
     }
-    resetSlots();
+    setSelectedDay(null);
+    setSelectedSlot(null);
+    setConflict(false);
+    setSlotsState({ status: "loading" });
+    setSlotRequest({ meetingTypeId: selectedTypeId });
     setStep(STEP_TIME);
   }
 
   function backToTypeStep() {
     resetSlots();
     setStep(STEP_TYPE);
+  }
+
+  function chooseAnotherType() {
+    setSelectedTypeId(null);
+    backToTypeStep();
   }
 
   function handleTypeChange(value: string) {
@@ -280,8 +303,6 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
     setSelectedDay(value);
     setSelectedSlot(null);
     setConflict(false);
-    setSlotsState({ status: "loading" });
-    setSlotRequest({ meetingTypeId: selectedTypeId, day: value });
   }
 
   function retrySlots() {
@@ -415,75 +436,92 @@ function BookingWizard({ profile, items }: BookingWizardProps) {
             </Alert>
           ) : null}
 
-          <Stack gap="xs">
-            <Text fw={600}>Дата (UTC)</Text>
-            <Chip.Group value={selectedDay} onChange={handleDayChange}>
-              <Group gap="xs" wrap="nowrap" style={{ overflowX: "auto", paddingBottom: 4 }}>
-                {days.map((day) => (
-                  <Chip key={day.value} value={day.value} disabled={day.disabled}>
-                    {day.label}
-                  </Chip>
-                ))}
-              </Group>
-            </Chip.Group>
-          </Stack>
+          {slotsState.status === "loading" ? (
+            <Group component="output" gap="sm">
+              <Loader size="sm" />
+              <Text c="dimmed">Загрузка слотов…</Text>
+            </Group>
+          ) : null}
 
-          {!selectedDay ? (
-            <Text c="dimmed">Выберите день, чтобы увидеть свободные слоты</Text>
-          ) : (
-            <Stack gap="xs">
-              <Text fw={600}>Время (UTC)</Text>
-              {slotsState.status === "loading" ? (
-                <Group component="output" gap="sm">
-                  <Loader size="sm" />
-                  <Text c="dimmed">Загрузка слотов…</Text>
-                </Group>
-              ) : null}
-              {slotsState.status === "error" ? (
-                <Alert color="red" title="Ошибка загрузки">
-                  <Stack gap="sm" align="flex-start">
-                    <Text>{LOAD_ERROR_MESSAGE}</Text>
-                    <Button variant="light" onClick={retrySlots}>
-                      Повторить
-                    </Button>
-                  </Stack>
-                </Alert>
-              ) : null}
-              {slotsState.status === "ready" ? (
-                slotsState.items.length === 0 ? (
-                  <Text c="dimmed">На этот день свободных слотов нет. Попробуйте другой</Text>
-                ) : (
-                  <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
-                    {slotsState.items.map((slot) => {
-                      const selected = selectedSlot?.start === slot.start;
-                      return (
-                        <Button
-                          key={slot.start}
-                          variant={selected ? "filled" : "light"}
-                          aria-pressed={selected}
-                          onClick={() => {
-                            setSelectedSlot(slot);
-                            setConflict(false);
-                          }}
-                        >
-                          {formatUtcTime(slot.start)}
-                        </Button>
-                      );
-                    })}
-                  </SimpleGrid>
-                )
-              ) : null}
-            </Stack>
+          {slotsState.status === "error" ? (
+            <Alert color="red" title="Ошибка загрузки">
+              <Stack gap="sm" align="flex-start">
+                <Text>{LOAD_ERROR_MESSAGE}</Text>
+                <Button variant="light" onClick={retrySlots}>
+                  Повторить
+                </Button>
+              </Stack>
+            </Alert>
+          ) : null}
+
+          {slotsState.status === "ready" && slotsState.items.length === 0 ? (
+            <Alert color="info" title="На ближайшие 14 дней свободных слотов нет">
+              <Stack gap="sm" align="flex-start">
+                <Button variant="light" onClick={chooseAnotherType}>
+                  Выбрать другой тип встречи
+                </Button>
+                <Text>…или загляните позже</Text>
+              </Stack>
+            </Alert>
+          ) : null}
+
+          {slotsState.status === "ready" && slotsState.items.length > 0 ? (
+            <>
+              <Stack gap="xs">
+                <Text fw={600}>Дата (UTC)</Text>
+                <Chip.Group value={selectedDay} onChange={handleDayChange}>
+                  <Group gap="xs" wrap="nowrap" style={{ overflowX: "auto", paddingBottom: 4 }}>
+                    {days.map((day) => (
+                      <Chip key={day.value} value={day.value} disabled={day.disabled}>
+                        {day.label}
+                      </Chip>
+                    ))}
+                  </Group>
+                </Chip.Group>
+              </Stack>
+
+              {!selectedDay ? (
+                <Text c="dimmed">Выберите день, чтобы увидеть свободные слоты</Text>
+              ) : (
+                <Stack gap="xs">
+                  <Text fw={600}>Время (UTC)</Text>
+                  {(slotsByDay.get(selectedDay) ?? []).length === 0 ? (
+                    <Text c="dimmed">На этот день свободных слотов нет. Попробуйте другой</Text>
+                  ) : (
+                    <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
+                      {(slotsByDay.get(selectedDay) ?? []).map((slot) => {
+                        const selected = selectedSlot?.start === slot.start;
+                        return (
+                          <Button
+                            key={slot.start}
+                            variant={selected ? "filled" : "light"}
+                            aria-pressed={selected}
+                            onClick={() => {
+                              setSelectedSlot(slot);
+                              setConflict(false);
+                            }}
+                          >
+                            {formatUtcTime(slot.start)}
+                          </Button>
+                        );
+                      })}
+                    </SimpleGrid>
+                  )}
+                </Stack>
+              )}
+            </>
+          ) : null}
+
+          {slotsState.status === "ready" && slotsState.items.length === 0 ? null : (
+            <Group justify="space-between">
+              <Button variant="default" onClick={backToTypeStep}>
+                Назад
+              </Button>
+              <Button onClick={goToGuestStep} disabled={!selectedSlot}>
+                Далее
+              </Button>
+            </Group>
           )}
-
-          <Group justify="space-between">
-            <Button variant="default" onClick={backToTypeStep}>
-              Назад
-            </Button>
-            <Button onClick={goToGuestStep} disabled={!selectedSlot}>
-              Далее
-            </Button>
-          </Group>
         </Stack>
       </Stepper.Step>
 

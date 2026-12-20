@@ -20,6 +20,14 @@ func trimTrailingSlashes(u *url.URL) {
 
 // Invoker invokes operations described by OpenAPI v3 specification.
 type Invoker interface {
+	// CreateMeetingType invokes createMeetingType operation.
+	//
+	// POST /api/v1/meeting-types
+	CreateMeetingType(ctx context.Context, request *CreateMeetingTypeRequest) (CreateMeetingTypeRes, error)
+	// GetOrganizerProfile invokes getOrganizerProfile operation.
+	//
+	// GET /api/v1/organizer
+	GetOrganizerProfile(ctx context.Context) (*OrganizerProfile, error)
 	// Healthz invokes healthz operation.
 	//
 	// GET /healthz
@@ -67,6 +75,91 @@ func (c *Client) requestURL(ctx context.Context) *url.URL {
 		return c.serverURL
 	}
 	return u
+}
+
+// CreateMeetingType invokes createMeetingType operation.
+//
+// POST /api/v1/meeting-types
+func (c *Client) CreateMeetingType(ctx context.Context, request *CreateMeetingTypeRequest) (CreateMeetingTypeRes, error) {
+	res, err := c.sendCreateMeetingType(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreateMeetingType(ctx context.Context, request *CreateMeetingTypeRequest) (res CreateMeetingTypeRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/v1/meeting-types"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateMeetingTypeRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeCreateMeetingTypeResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetOrganizerProfile invokes getOrganizerProfile operation.
+//
+// GET /api/v1/organizer
+func (c *Client) GetOrganizerProfile(ctx context.Context) (*OrganizerProfile, error) {
+	res, err := c.sendGetOrganizerProfile(ctx)
+	return res, err
+}
+
+func (c *Client) sendGetOrganizerProfile(ctx context.Context) (res *OrganizerProfile, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/api/v1/organizer"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeGetOrganizerProfileResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
 }
 
 // Healthz invokes healthz operation.

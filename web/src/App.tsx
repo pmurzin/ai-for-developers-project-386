@@ -5,6 +5,7 @@ import { Route, Routes, useLocation } from "react-router";
 import { titleForPath } from "./appMeta";
 import { BookPage } from "./pages/BookPage";
 import { HomePage } from "./pages/HomePage";
+import { OrganizerPage } from "./pages/OrganizerPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 
 export function App() {
@@ -20,15 +21,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/book" element={<BookPage />} />
-        <Route
-          path="/organizer"
-          element={
-            <PlaceholderPage
-              title="Кабинет организатора"
-              description="Кабинет организатора скоро появится"
-            />
-          }
-        />
+        <Route path="/organizer" element={<OrganizerPage />} />
         <Route path="*" element={<PlaceholderPage title="Страница не найдена" />} />
       </Routes>
     </Container>

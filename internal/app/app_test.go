@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
+	"uuid"
 
 	"github.com/ogen-go/ogen/ogenerrors"
 
@@ -39,9 +41,15 @@ func newTestServer(t *testing.T, handler api.Handler) *httptest.Server {
 	return server
 }
 
+var fixedNow = time.Date(2026, time.December, 9, 10, 0, 0, 0, time.UTC)
+
+func fixedClock() time.Time {
+	return fixedNow
+}
+
 func newRealServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	return newTestServer(t, handlers.New(store.New()))
+	return newTestServer(t, handlers.New(store.New(), fixedClock))
 }
 
 type stubHandler struct {
@@ -219,7 +227,7 @@ func TestAPINotFoundJSON(t *testing.T) {
 		path   string
 	}{
 		{name: "unknown api route", method: http.MethodGet, path: "/api/v1/unknown"},
-		{name: "unsupported method on contract route", method: http.MethodPost, path: "/api/v1/meeting-types"},
+		{name: "unsupported method on contract route", method: http.MethodPatch, path: "/api/v1/meeting-types"},
 		{name: "unsupported delete method", method: http.MethodDelete, path: "/api/v1/meeting-types"},
 		{name: "api root", method: http.MethodGet, path: "/api"},
 	}
@@ -286,5 +294,268 @@ func TestSPAFallback(t *testing.T) {
 				t.Fatalf("unexpected SPA body: %q", body)
 			}
 		})
+	}
+}
+
+func TestGetOrganizerProfile(t *testing.T) {
+	server := newRealServer(t)
+	client := newClient(t, server)
+
+	profile, err := client.GetOrganizerProfile(context.Background())
+	if err != nil {
+		t.Fatalf("GetOrganizerProfile: %v", err)
+	}
+
+	params := domain.DefaultCalendarParams
+	if profile.Timezone != params.Timezone {
+		t.Fatalf("Timezone = %q, want %q", profile.Timezone, params.Timezone)
+	}
+	if len(profile.WorkingDays) != len(params.WorkingDays) {
+		t.Fatalf("WorkingDays = %v, want %v", profile.WorkingDays, params.WorkingDays)
+	}
+	for i, day := range params.WorkingDays {
+		if profile.WorkingDays[i] != int32(day) {
+			t.Fatalf("WorkingDays = %v, want %v", profile.WorkingDays, params.WorkingDays)
+		}
+	}
+	if profile.WorkStart != params.WorkStart || profile.WorkEnd != params.WorkEnd {
+		t.Fatalf("work hours = %s-%s, want %s-%s",
+			profile.WorkStart, profile.WorkEnd, params.WorkStart, params.WorkEnd)
+	}
+	if profile.SlotStepMinutes != int32(params.SlotStepMinutes) {
+		t.Fatalf("SlotStepMinutes = %d, want %d", profile.SlotStepMinutes, params.SlotStepMinutes)
+	}
+	if profile.WindowDays != int32(params.WindowDays) {
+		t.Fatalf("WindowDays = %d, want %d", profile.WindowDays, params.WindowDays)
+	}
+	if profile.MinDurationMinutes != int32(params.MinDurationMinutes) {
+		t.Fatalf("MinDurationMinutes = %d, want %d", profile.MinDurationMinutes, params.MinDurationMinutes)
+	}
+	if profile.MaxDurationMinutes != int32(params.MaxDurationMinutes) {
+		t.Fatalf("MaxDurationMinutes = %d, want %d", profile.MaxDurationMinutes, params.MaxDurationMinutes)
+	}
+	if profile.DurationStepMinutes != int32(params.DurationStepMinutes) {
+		t.Fatalf("DurationStepMinutes = %d, want %d", profile.DurationStepMinutes, params.DurationStepMinutes)
+	}
+}
+
+func TestCreateMeetingType(t *testing.T) {
+	server := newRealServer(t)
+	client := newClient(t, server)
+
+	res, err := client.CreateMeetingType(context.Background(), &api.CreateMeetingTypeRequest{
+		Title:           "  Консультация  ",
+		Description:     "  Разбор задачи  ",
+		DurationMinutes: 30,
+	})
+	if err != nil {
+		t.Fatalf("CreateMeetingType: %v", err)
+	}
+	created, ok := res.(*api.MeetingType)
+	if !ok {
+		t.Fatalf("response = %T, want *api.MeetingType", res)
+	}
+	if created.ID == uuid.Nil() {
+		t.Fatal("ID = nil UUID, want generated UUID")
+	}
+	if created.Title != "Консультация" {
+		t.Fatalf("Title = %q, want %q", created.Title, "Консультация")
+	}
+	if created.Description != "Разбор задачи" {
+		t.Fatalf("Description = %q, want %q", created.Description, "Разбор задачи")
+	}
+	if created.DurationMinutes != 30 {
+		t.Fatalf("DurationMinutes = %d, want 30", created.DurationMinutes)
+	}
+	if !created.CreatedAt.Equal(fixedNow) {
+		t.Fatalf("CreatedAt = %v, want %v", created.CreatedAt, fixedNow)
+	}
+	if created.CreatedAt.Location() != time.UTC {
+		t.Fatalf("CreatedAt location = %v, want UTC", created.CreatedAt.Location())
+	}
+
+	resp, err := http.Post(server.URL+"/api/v1/meeting-types", "application/json",
+		strings.NewReader(`{"title":"Знакомство","description":"Короткий звонок","durationMinutes":15}`))
+	if err != nil {
+		t.Fatalf("POST /api/v1/meeting-types: %v", err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close body: %v", err)
+		}
+	}()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusCreated)
+	}
+}
+
+func TestCreateMeetingTypeValidation(t *testing.T) {
+	server := newRealServer(t)
+	client := newClient(t, server)
+
+	tests := []struct {
+		name        string
+		req         *api.CreateMeetingTypeRequest
+		wantMessage string
+	}{
+		{
+			name: "whitespace title",
+			req: &api.CreateMeetingTypeRequest{
+				Title:           "   ",
+				Description:     "Разбор задачи",
+				DurationMinutes: 30,
+			},
+			wantMessage: "Укажите название",
+		},
+		{
+			name: "title too long",
+			req: &api.CreateMeetingTypeRequest{
+				Title:           strings.Repeat("a", 101),
+				Description:     "Разбор задачи",
+				DurationMinutes: 30,
+			},
+			wantMessage: "Название не должно превышать 100 символов",
+		},
+		{
+			name: "whitespace description",
+			req: &api.CreateMeetingTypeRequest{
+				Title:           "Консультация",
+				Description:     "   ",
+				DurationMinutes: 30,
+			},
+			wantMessage: "Укажите описание",
+		},
+		{
+			name: "description too long",
+			req: &api.CreateMeetingTypeRequest{
+				Title:           "Консультация",
+				Description:     strings.Repeat("a", 501),
+				DurationMinutes: 30,
+			},
+			wantMessage: "Описание не должно превышать 500 символов",
+		},
+		{
+			name: "duration below minimum",
+			req: &api.CreateMeetingTypeRequest{
+				Title:           "Консультация",
+				Description:     "Разбор задачи",
+				DurationMinutes: 10,
+			},
+			wantMessage: "Длительность — от 15 до 240 минут, кратно 15",
+		},
+		{
+			name: "duration above maximum",
+			req: &api.CreateMeetingTypeRequest{
+				Title:           "Консультация",
+				Description:     "Разбор задачи",
+				DurationMinutes: 250,
+			},
+			wantMessage: "Длительность — от 15 до 240 минут, кратно 15",
+		},
+		{
+			name: "duration not multiple of 15",
+			req: &api.CreateMeetingTypeRequest{
+				Title:           "Консультация",
+				Description:     "Разбор задачи",
+				DurationMinutes: 20,
+			},
+			wantMessage: "Длительность — от 15 до 240 минут, кратно 15",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, err := client.CreateMeetingType(context.Background(), tt.req)
+			if err != nil {
+				t.Fatalf("CreateMeetingType: %v", err)
+			}
+			apiErr, ok := res.(*api.ApiErrorStatusCode)
+			if !ok {
+				t.Fatalf("response = %T, want *api.ApiErrorStatusCode", res)
+			}
+			if apiErr.StatusCode != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d", apiErr.StatusCode, http.StatusBadRequest)
+			}
+			if apiErr.Response.Code != api.ErrorCodeVALIDATIONERROR {
+				t.Fatalf("code = %q, want %q", apiErr.Response.Code, api.ErrorCodeVALIDATIONERROR)
+			}
+			if apiErr.Response.Message != tt.wantMessage {
+				t.Fatalf("message = %q, want %q", apiErr.Response.Message, tt.wantMessage)
+			}
+		})
+	}
+
+	t.Run("invalid JSON body", func(t *testing.T) {
+		resp, err := http.Post(server.URL+"/api/v1/meeting-types", "application/json", strings.NewReader(`{`))
+		if err != nil {
+			t.Fatalf("POST /api/v1/meeting-types: %v", err)
+		}
+		defer func() {
+			if err := resp.Body.Close(); err != nil {
+				t.Errorf("close body: %v", err)
+			}
+		}()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusBadRequest)
+		}
+		var body api.ApiError
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		if body.Code != api.ErrorCodeVALIDATIONERROR {
+			t.Fatalf("code = %q, want %q", body.Code, api.ErrorCodeVALIDATIONERROR)
+		}
+		if body.Message != "Некорректное тело запроса" {
+			t.Fatalf("message = %q, want %q", body.Message, "Некорректное тело запроса")
+		}
+	})
+
+	listRes, err := client.ListMeetingTypes(context.Background())
+	if err != nil {
+		t.Fatalf("ListMeetingTypes: %v", err)
+	}
+	list, ok := listRes.(*api.MeetingTypeList)
+	if !ok {
+		t.Fatalf("response = %T, want *api.MeetingTypeList", listRes)
+	}
+	if len(list.Items) != 0 {
+		t.Fatalf("len(items) = %d, want 0 after failed creates", len(list.Items))
+	}
+}
+
+func TestMeetingTypesCreationOrder(t *testing.T) {
+	server := newRealServer(t)
+	client := newClient(t, server)
+
+	titles := []string{"Первая", "Вторая", "Третья"}
+	for _, title := range titles {
+		res, err := client.CreateMeetingType(context.Background(), &api.CreateMeetingTypeRequest{
+			Title:           title,
+			Description:     "Описание " + title,
+			DurationMinutes: 30,
+		})
+		if err != nil {
+			t.Fatalf("CreateMeetingType(%q): %v", title, err)
+		}
+		if _, ok := res.(*api.MeetingType); !ok {
+			t.Fatalf("response = %T, want *api.MeetingType", res)
+		}
+	}
+
+	res, err := client.ListMeetingTypes(context.Background())
+	if err != nil {
+		t.Fatalf("ListMeetingTypes: %v", err)
+	}
+	list, ok := res.(*api.MeetingTypeList)
+	if !ok {
+		t.Fatalf("response = %T, want *api.MeetingTypeList", res)
+	}
+	if len(list.Items) != len(titles) {
+		t.Fatalf("len(items) = %d, want %d", len(list.Items), len(titles))
+	}
+	for i, title := range titles {
+		if list.Items[i].Title != title {
+			t.Fatalf("items[%d].Title = %q, want %q", i, list.Items[i].Title, title)
+		}
 	}
 }

@@ -13,6 +13,20 @@ type UnimplementedHandler struct{}
 
 var _ Handler = UnimplementedHandler{}
 
+// CreateMeetingType implements createMeetingType operation.
+//
+// POST /api/v1/meeting-types
+func (UnimplementedHandler) CreateMeetingType(ctx context.Context, req *CreateMeetingTypeRequest) (r CreateMeetingTypeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetOrganizerProfile implements getOrganizerProfile operation.
+//
+// GET /api/v1/organizer
+func (UnimplementedHandler) GetOrganizerProfile(ctx context.Context) (r *OrganizerProfile, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // Healthz implements healthz operation.
 //
 // GET /healthz

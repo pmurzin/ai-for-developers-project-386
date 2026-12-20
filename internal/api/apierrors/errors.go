@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"github.com/ogen-go/ogen/ogenerrors"
+	"github.com/ogen-go/ogen/validate"
 
 	api "github.com/pmurzin/ai-for-developers-project-386/internal/api/generated"
 	"github.com/pmurzin/ai-for-developers-project-386/internal/domain"
@@ -29,6 +30,38 @@ type mappedError struct {
 	status  int
 	code    api.ErrorCode
 	message string
+}
+
+func mapRequestValidationError(err *ogenerrors.DecodeRequestError) (mappedError, bool) {
+	var validationErr *validate.Error
+	if !errors.As(err.Err, &validationErr) || len(validationErr.Fields) == 0 {
+		return mappedError{}, false
+	}
+
+	field := validationErr.Fields[0]
+	var message string
+	switch field.Name {
+	case "title":
+		var maxLengthErr *validate.MaxLengthError
+		if errors.As(field.Error, &maxLengthErr) {
+			message = domain.MessageTitleTooLong
+		} else {
+			message = domain.MessageTitleRequired
+		}
+	case "description":
+		var maxLengthErr *validate.MaxLengthError
+		if errors.As(field.Error, &maxLengthErr) {
+			message = domain.MessageDescriptionTooLong
+		} else {
+			message = domain.MessageDescriptionRequired
+		}
+	case "durationMinutes":
+		message = domain.DurationValidationMessage()
+	default:
+		return mappedError{}, false
+	}
+
+	return mappedError{status: http.StatusBadRequest, code: api.ErrorCodeVALIDATIONERROR, message: message}, true
 }
 
 func mapError(err error) mappedError {
@@ -52,6 +85,9 @@ func mapError(err error) mappedError {
 	case errors.Is(err, domain.ErrSlotTaken):
 		return mappedError{status: http.StatusConflict, code: api.ErrorCodeSLOTTAKEN, message: messageSlotTaken}
 	case errors.As(err, &decodeRequestErr):
+		if mapped, ok := mapRequestValidationError(decodeRequestErr); ok {
+			return mapped
+		}
 		return mappedError{status: http.StatusBadRequest, code: api.ErrorCodeVALIDATIONERROR, message: messageInvalidBody}
 	case errors.As(err, &decodeParamsErr):
 		return mappedError{status: http.StatusBadRequest, code: api.ErrorCodeVALIDATIONERROR, message: messageInvalidParams}

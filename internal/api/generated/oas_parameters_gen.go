@@ -236,3 +236,67 @@ func decodeListAvailableSlotsParams(args [1]string, argsEscaped bool, r *http.Re
 	}
 	return params, nil
 }
+
+// ListBookingsParams is parameters of listBookings operation.
+type ListBookingsParams struct {
+	Upcoming OptBool `json:",omitempty,omitzero"`
+}
+
+func unpackListBookingsParams(packed middleware.Parameters) (params ListBookingsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "upcoming",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Upcoming = v.(OptBool)
+		}
+	}
+	return params
+}
+
+func decodeListBookingsParams(args [0]string, argsEscaped bool, r *http.Request) (params ListBookingsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: upcoming.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "upcoming",
+			Style:   uri.QueryStyleForm,
+			Explode: false,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotUpcomingVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotUpcomingVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Upcoming.SetTo(paramsDotUpcomingVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "upcoming",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}

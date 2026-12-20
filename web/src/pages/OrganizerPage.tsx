@@ -20,11 +20,13 @@ import { useEffect, useState } from "react";
 import {
   createMeetingType,
   getOrganizerProfile,
+  listBookings,
   listMeetingTypes,
+  type Booking,
   type MeetingType,
   type OrganizerProfile,
 } from "../api/generated";
-import { LOAD_ERROR_MESSAGE } from "../messages";
+import { extractApiErrorMessage, LOAD_ERROR_MESSAGE } from "../messages";
 
 export const ORGANIZER_LOAD_ERROR_MESSAGE = LOAD_ERROR_MESSAGE;
 export const EMPTY_TYPES_MESSAGE =
@@ -35,7 +37,7 @@ export const EMPTY_BOOKINGS_MESSAGE =
 type LoadState =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; profile: OrganizerProfile; items: MeetingType[] };
+  | { status: "ready"; profile: OrganizerProfile; items: MeetingType[]; bookings: Booking[] };
 
 type FieldErrors = {
   title?: string;
@@ -69,14 +71,28 @@ function formatCreated(iso: string): string {
   }).format(new Date(iso));
 }
 
-function extractErrorMessage(error: unknown): string {
-  if (error && typeof error === "object" && "code" in error && "message" in error) {
-    const { code, message } = error as { code?: unknown; message?: unknown };
-    if (code !== "INTERNAL_ERROR" && typeof message === "string" && message.length > 0) {
-      return message;
+function formatUtcClock(iso: string): string {
+  const date = new Date(iso);
+  const hours = String(date.getUTCHours()).padStart(2, "0");
+  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}
+
+function formatBookingRange(startIso: string, endIso: string): string {
+  return `${formatCreated(startIso)}, ${formatUtcClock(startIso)}–${formatUtcClock(endIso)} UTC`;
+}
+
+function sortBookingsByStart(bookings: Booking[]): Booking[] {
+  const sorted: Booking[] = [];
+  for (const booking of bookings) {
+    const start = new Date(booking.start).getTime();
+    let index = sorted.findIndex((item) => new Date(item.start).getTime() > start);
+    if (index === -1) {
+      index = sorted.length;
     }
+    sorted.splice(index, 0, booking);
   }
-  return LOAD_ERROR_MESSAGE;
+  return sorted;
 }
 
 function defaultDuration(profile: OrganizerProfile): number {
@@ -178,7 +194,7 @@ function MeetingTypeForm({ profile, onCreated }: MeetingTypeFormProps) {
         },
       });
       if (result.error || !result.data) {
-        showServerError(extractErrorMessage(result.error));
+        showServerError(extractApiErrorMessage(result.error));
         return;
       }
       onCreated(result.data);
@@ -247,14 +263,22 @@ export function OrganizerPage() {
 
     async function load(request: number) {
       try {
-        const [profileResult, typesResult] = await Promise.all([
+        const [profileResult, typesResult, bookingsResult] = await Promise.all([
           getOrganizerProfile(),
           listMeetingTypes(),
+          listBookings({ query: { upcoming: true } }),
         ]);
         if (cancelled || request !== attempt) {
           return;
         }
-        if (!profileResult.data || !typesResult.data) {
+        if (
+          profileResult.error ||
+          !profileResult.data ||
+          typesResult.error ||
+          !typesResult.data ||
+          bookingsResult.error ||
+          !bookingsResult.data
+        ) {
           setState({ status: "error" });
           return;
         }
@@ -262,6 +286,7 @@ export function OrganizerPage() {
           status: "ready",
           profile: profileResult.data,
           items: typesResult.data.items,
+          bookings: bookingsResult.data.items,
         });
       } catch {
         if (!cancelled && request === attempt) {
@@ -371,7 +396,38 @@ export function OrganizerPage() {
             </Tabs.Panel>
 
             <Tabs.Panel value="bookings" pt="md">
-              <Text c="dimmed">{EMPTY_BOOKINGS_MESSAGE}</Text>
+              <Stack gap="md">
+                {state.bookings.length === 0 ? (
+                  <Paper withBorder p="lg" radius="md">
+                    <Text c="dimmed">{EMPTY_BOOKINGS_MESSAGE}</Text>
+                  </Paper>
+                ) : (
+                  <Table striped highlightOnHover>
+                    <Table.Thead>
+                      <Table.Tr>
+                        <Table.Th>Начало–конец (UTC)</Table.Th>
+                        <Table.Th>Тип встречи</Table.Th>
+                        <Table.Th>Гость</Table.Th>
+                        <Table.Th>Email</Table.Th>
+                      </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                      {sortBookingsByStart(state.bookings).map((booking) => (
+                        <Table.Tr key={booking.id}>
+                          <Table.Td>{formatBookingRange(booking.start, booking.end)}</Table.Td>
+                          <Table.Td>
+                            <Badge color={typeColor(booking.meetingTypeTitle)} variant="light">
+                              {booking.meetingTypeTitle}
+                            </Badge>
+                          </Table.Td>
+                          <Table.Td>{booking.guestName}</Table.Td>
+                          <Table.Td>{booking.guestEmail}</Table.Td>
+                        </Table.Tr>
+                      ))}
+                    </Table.Tbody>
+                  </Table>
+                )}
+              </Stack>
             </Tabs.Panel>
           </Tabs>
 

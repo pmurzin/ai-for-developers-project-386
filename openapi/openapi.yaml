@@ -4,6 +4,51 @@ info:
   version: 1.0.0
 tags: []
 paths:
+  /api/v1/bookings:
+    get:
+      operationId: listBookings
+      parameters:
+        - name: upcoming
+          in: query
+          required: false
+          schema:
+            type: boolean
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingList'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    post:
+      operationId: createBooking
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        default:
+          description: An unexpected error response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
   /api/v1/meeting-types:
     get:
       operationId: listMeetingTypes
@@ -113,6 +158,66 @@ components:
         code:
           $ref: '#/components/schemas/ErrorCode'
         message:
+          type: string
+    Booking:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - meetingTypeTitle
+        - start
+        - end
+        - guestName
+        - guestEmail
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        meetingTypeId:
+          type: string
+          format: uuid
+        meetingTypeTitle:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        guestName:
+          type: string
+        guestEmail:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    BookingList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Booking'
+    CreateBookingRequest:
+      type: object
+      required:
+        - meetingTypeId
+        - start
+        - guestName
+        - guestEmail
+      properties:
+        meetingTypeId:
+          type: string
+          format: uuid
+        start:
+          type: string
+          format: date-time
+        guestName:
+          type: string
+        guestEmail:
           type: string
     CreateMeetingTypeRequest:
       type: object

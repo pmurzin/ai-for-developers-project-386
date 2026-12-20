@@ -46,3 +46,19 @@ op listAvailableSlots(
   @pattern("^\\d{4}-\\d{2}-\\d{2}$")
   to?: string,
 ): SlotList | ApiError;
+
+@route("/api/v1/bookings")
+@get
+@operationId("listBookings")
+op listBookings(
+  @query
+  upcoming?: boolean,
+): BookingList | ApiError;
+
+@route("/api/v1/bookings")
+@post
+@operationId("createBooking")
+op createBooking(@body body: CreateBookingRequest): {
+  @statusCode statusCode: 201;
+  @body body: Booking;
+} | ApiError;

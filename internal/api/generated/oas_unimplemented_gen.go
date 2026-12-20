@@ -13,6 +13,13 @@ type UnimplementedHandler struct{}
 
 var _ Handler = UnimplementedHandler{}
 
+// CreateBooking implements createBooking operation.
+//
+// POST /api/v1/bookings
+func (UnimplementedHandler) CreateBooking(ctx context.Context, req *CreateBookingRequest) (r CreateBookingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateMeetingType implements createMeetingType operation.
 //
 // POST /api/v1/meeting-types
@@ -38,6 +45,13 @@ func (UnimplementedHandler) Healthz(ctx context.Context) (r *Health, _ error) {
 //
 // GET /api/v1/meeting-types/{meetingTypeId}/slots
 func (UnimplementedHandler) ListAvailableSlots(ctx context.Context, params ListAvailableSlotsParams) (r ListAvailableSlotsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListBookings implements listBookings operation.
+//
+// GET /api/v1/bookings
+func (UnimplementedHandler) ListBookings(ctx context.Context, params ListBookingsParams) (r ListBookingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

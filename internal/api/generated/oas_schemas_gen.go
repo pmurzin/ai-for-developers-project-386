@@ -61,9 +61,170 @@ func (s *ApiErrorStatusCode) SetResponse(val ApiError) {
 	s.Response = val
 }
 
+func (*ApiErrorStatusCode) createBookingRes()      {}
 func (*ApiErrorStatusCode) createMeetingTypeRes()  {}
 func (*ApiErrorStatusCode) listAvailableSlotsRes() {}
+func (*ApiErrorStatusCode) listBookingsRes()       {}
 func (*ApiErrorStatusCode) listMeetingTypesRes()   {}
+
+// Ref: #/components/schemas/Booking
+type Booking struct {
+	ID               uuid.UUID `json:"id"`
+	MeetingTypeId    uuid.UUID `json:"meetingTypeId"`
+	MeetingTypeTitle string    `json:"meetingTypeTitle"`
+	Start            time.Time `json:"start"`
+	End              time.Time `json:"end"`
+	GuestName        string    `json:"guestName"`
+	GuestEmail       string    `json:"guestEmail"`
+	CreatedAt        time.Time `json:"createdAt"`
+}
+
+// GetID returns the value of ID.
+func (s *Booking) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetMeetingTypeId returns the value of MeetingTypeId.
+func (s *Booking) GetMeetingTypeId() uuid.UUID {
+	return s.MeetingTypeId
+}
+
+// GetMeetingTypeTitle returns the value of MeetingTypeTitle.
+func (s *Booking) GetMeetingTypeTitle() string {
+	return s.MeetingTypeTitle
+}
+
+// GetStart returns the value of Start.
+func (s *Booking) GetStart() time.Time {
+	return s.Start
+}
+
+// GetEnd returns the value of End.
+func (s *Booking) GetEnd() time.Time {
+	return s.End
+}
+
+// GetGuestName returns the value of GuestName.
+func (s *Booking) GetGuestName() string {
+	return s.GuestName
+}
+
+// GetGuestEmail returns the value of GuestEmail.
+func (s *Booking) GetGuestEmail() string {
+	return s.GuestEmail
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Booking) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *Booking) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetMeetingTypeId sets the value of MeetingTypeId.
+func (s *Booking) SetMeetingTypeId(val uuid.UUID) {
+	s.MeetingTypeId = val
+}
+
+// SetMeetingTypeTitle sets the value of MeetingTypeTitle.
+func (s *Booking) SetMeetingTypeTitle(val string) {
+	s.MeetingTypeTitle = val
+}
+
+// SetStart sets the value of Start.
+func (s *Booking) SetStart(val time.Time) {
+	s.Start = val
+}
+
+// SetEnd sets the value of End.
+func (s *Booking) SetEnd(val time.Time) {
+	s.End = val
+}
+
+// SetGuestName sets the value of GuestName.
+func (s *Booking) SetGuestName(val string) {
+	s.GuestName = val
+}
+
+// SetGuestEmail sets the value of GuestEmail.
+func (s *Booking) SetGuestEmail(val string) {
+	s.GuestEmail = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Booking) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+func (*Booking) createBookingRes() {}
+
+// Ref: #/components/schemas/BookingList
+type BookingList struct {
+	Items []Booking `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *BookingList) GetItems() []Booking {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *BookingList) SetItems(val []Booking) {
+	s.Items = val
+}
+
+func (*BookingList) listBookingsRes() {}
+
+// Ref: #/components/schemas/CreateBookingRequest
+type CreateBookingRequest struct {
+	MeetingTypeId uuid.UUID `json:"meetingTypeId"`
+	Start         time.Time `json:"start"`
+	GuestName     string    `json:"guestName"`
+	GuestEmail    string    `json:"guestEmail"`
+}
+
+// GetMeetingTypeId returns the value of MeetingTypeId.
+func (s *CreateBookingRequest) GetMeetingTypeId() uuid.UUID {
+	return s.MeetingTypeId
+}
+
+// GetStart returns the value of Start.
+func (s *CreateBookingRequest) GetStart() time.Time {
+	return s.Start
+}
+
+// GetGuestName returns the value of GuestName.
+func (s *CreateBookingRequest) GetGuestName() string {
+	return s.GuestName
+}
+
+// GetGuestEmail returns the value of GuestEmail.
+func (s *CreateBookingRequest) GetGuestEmail() string {
+	return s.GuestEmail
+}
+
+// SetMeetingTypeId sets the value of MeetingTypeId.
+func (s *CreateBookingRequest) SetMeetingTypeId(val uuid.UUID) {
+	s.MeetingTypeId = val
+}
+
+// SetStart sets the value of Start.
+func (s *CreateBookingRequest) SetStart(val time.Time) {
+	s.Start = val
+}
+
+// SetGuestName sets the value of GuestName.
+func (s *CreateBookingRequest) SetGuestName(val string) {
+	s.GuestName = val
+}
+
+// SetGuestEmail sets the value of GuestEmail.
+func (s *CreateBookingRequest) SetGuestEmail(val string) {
+	s.GuestEmail = val
+}
 
 // Ref: #/components/schemas/CreateMeetingTypeRequest
 type CreateMeetingTypeRequest struct {
@@ -298,6 +459,52 @@ func (s *MeetingTypeList) SetItems(val []MeetingType) {
 }
 
 func (*MeetingTypeList) listMeetingTypesRes() {}
+
+// NewOptBool returns new OptBool with value set to v.
+func NewOptBool(v bool) OptBool {
+	return OptBool{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptBool is optional bool.
+type OptBool struct {
+	Value bool
+	Set   bool
+}
+
+// IsSet returns true if OptBool was set.
+func (o OptBool) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptBool) Reset() {
+	var v bool
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptBool) SetTo(v bool) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptBool) Get() (v bool, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptBool) Or(d bool) bool {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
 
 // NewOptString returns new OptString with value set to v.
 func NewOptString(v string) OptString {

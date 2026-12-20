@@ -2,7 +2,9 @@ package domain
 
 import (
 	"fmt"
+	"net/mail"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -11,6 +13,10 @@ const (
 	MaxTitleRunes = 100
 	// MaxDescriptionRunes is the maximum allowed meeting type description length.
 	MaxDescriptionRunes = 500
+	// MaxGuestNameRunes is the maximum allowed guest name length.
+	MaxGuestNameRunes = 100
+	// MaxGuestEmailRunes is the maximum allowed guest email length.
+	MaxGuestEmailRunes = 254
 )
 
 // Validation messages shared by the contract and domain validation.
@@ -19,6 +25,12 @@ const (
 	MessageTitleTooLong        = "Название не должно превышать 100 символов"
 	MessageDescriptionRequired = "Укажите описание"
 	MessageDescriptionTooLong  = "Описание не должно превышать 500 символов"
+	MessageGuestNameRequired   = "Укажите имя гостя"
+	MessageGuestNameTooLong    = "Имя гостя не должно превышать 100 символов"
+	MessageGuestNameInvalid    = "Имя гостя содержит недопустимые символы"
+	MessageGuestEmailRequired  = "Укажите email гостя"
+	MessageGuestEmailTooLong   = "Email гостя не должен превышать 254 символа"
+	MessageGuestEmailInvalid   = "Укажите корректный email"
 )
 
 // DurationValidationMessage returns the Russian duration validation message.
@@ -68,5 +80,48 @@ func ValidateMeetingTypeInput(title, description string, durationMinutes int) (M
 		Title:           title,
 		Description:     description,
 		DurationMinutes: durationMinutes,
+	}, nil
+}
+
+// GuestInput is a validated and normalized guest input.
+type GuestInput struct {
+	GuestName  string
+	GuestEmail string
+}
+
+// ValidateGuestInput trims and validates guest name and email fields.
+func ValidateGuestInput(guestName, guestEmail string) (GuestInput, error) {
+	guestName = strings.TrimSpace(guestName)
+	if guestName == "" {
+		return GuestInput{}, NewValidationError(MessageGuestNameRequired)
+	}
+	if utf8.RuneCountInString(guestName) > MaxGuestNameRunes {
+		return GuestInput{}, NewValidationError(MessageGuestNameTooLong)
+	}
+	for _, r := range guestName {
+		if unicode.IsControl(r) {
+			return GuestInput{}, NewValidationError(MessageGuestNameInvalid)
+		}
+	}
+
+	guestEmail = strings.TrimSpace(guestEmail)
+	if guestEmail == "" {
+		return GuestInput{}, NewValidationError(MessageGuestEmailRequired)
+	}
+	if utf8.RuneCountInString(guestEmail) > MaxGuestEmailRunes {
+		return GuestInput{}, NewValidationError(MessageGuestEmailTooLong)
+	}
+	parsed, err := mail.ParseAddress(guestEmail)
+	if err != nil || parsed.Address != guestEmail {
+		return GuestInput{}, NewValidationError(MessageGuestEmailInvalid)
+	}
+	at := strings.LastIndexByte(parsed.Address, '@')
+	if at < 0 || !strings.Contains(parsed.Address[at+1:], ".") {
+		return GuestInput{}, NewValidationError(MessageGuestEmailInvalid)
+	}
+
+	return GuestInput{
+		GuestName:  guestName,
+		GuestEmail: guestEmail,
 	}, nil
 }

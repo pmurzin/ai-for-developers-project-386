@@ -1,16 +1,18 @@
 import { MantineProvider } from "@mantine/core";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  createBooking,
   createMeetingType,
   getOrganizerProfile,
   listAvailableSlots,
+  listBookings,
   listMeetingTypes,
 } from "./api/generated";
-import type { MeetingType, OrganizerProfile, Slot } from "./api/generated";
+import type { Booking, MeetingType, OrganizerProfile, Slot } from "./api/generated";
 import { App } from "./App";
 
 vi.mock("./api/generated", () => ({
@@ -18,12 +20,16 @@ vi.mock("./api/generated", () => ({
   getOrganizerProfile: vi.fn<typeof import("./api/generated").getOrganizerProfile>(),
   createMeetingType: vi.fn<typeof import("./api/generated").createMeetingType>(),
   listAvailableSlots: vi.fn<typeof import("./api/generated").listAvailableSlots>(),
+  createBooking: vi.fn<typeof import("./api/generated").createBooking>(),
+  listBookings: vi.fn<typeof import("./api/generated").listBookings>(),
 }));
 
 const mockedListMeetingTypes = vi.mocked(listMeetingTypes);
 const mockedGetOrganizerProfile = vi.mocked(getOrganizerProfile);
 const mockedCreateMeetingType = vi.mocked(createMeetingType);
 const mockedListAvailableSlots = vi.mocked(listAvailableSlots);
+const mockedCreateBooking = vi.mocked(createBooking);
+const mockedListBookings = vi.mocked(listBookings);
 
 const EMPTY_RESPONSE = { data: { items: [] }, error: undefined };
 const LOAD_ERROR_MESSAGE = "Не удалось выполнить запрос. Попробуйте ещё раз";
@@ -73,6 +79,9 @@ beforeEach(() => {
   mockedCreateMeetingType.mockReset();
   mockedListAvailableSlots.mockReset();
   mockedListAvailableSlots.mockResolvedValue({ data: { items: [] }, error: undefined });
+  mockedCreateBooking.mockReset();
+  mockedListBookings.mockReset();
+  mockedListBookings.mockResolvedValue({ data: { items: [] }, error: undefined });
 });
 
 afterEach(() => {
@@ -553,9 +562,8 @@ describe("Book wizard", () => {
 
     await user.click(screen.getByRole("button", { name: "09:00 UTC" }));
     await user.click(screen.getByRole("button", { name: "Далее" }));
-    expect(
-      screen.getByText("Шаг «Данные гостя» появится в следующем обновлении."),
-    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Имя гостя")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email гостя")).toBeInTheDocument();
   });
 
   it("shows a loader while slots are loading", async () => {
@@ -603,5 +611,319 @@ describe("Book wizard", () => {
     expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
     expect(screen.getByText("Ошибка загрузки")).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /Консультация/ })).not.toBeInTheDocument();
+  });
+});
+
+const BOOKING_1030: Booking = {
+  id: "c9f0f895-fb98-4b2f-8c1a-2b3c4d5e6f70",
+  meetingTypeId: CONSULTATION.id,
+  meetingTypeTitle: "Консультация",
+  start: "2026-12-09T10:30:00Z",
+  end: "2026-12-09T11:00:00Z",
+  guestName: "Иван Петров",
+  guestEmail: "ivan@example.com",
+  createdAt: "2026-12-09T10:00:00Z",
+};
+
+async function openGuestStep(
+  user: ReturnType<typeof userEvent.setup>,
+  slots: Slot[] = [SLOT_1030, SLOT_1100],
+) {
+  mockedListAvailableSlots.mockResolvedValue({ data: { items: slots }, error: undefined });
+  await openDateTimeStep(user);
+  await user.click(screen.getByRole("radio", { name: "ср, 9 дек" }));
+  await user.click(await screen.findByRole("button", { name: "10:30 UTC" }));
+  await user.click(screen.getByRole("button", { name: "Далее" }));
+}
+
+describe("Book guest and confirmation steps", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
+    mockWizardReady();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the selection summary and validates guest fields inline while keeping values", async () => {
+    const user = userEvent.setup();
+    await openGuestStep(user);
+
+    expect(screen.getByText("Консультация")).toBeInTheDocument();
+    expect(screen.getByText("ср, 9 дек 2026")).toBeInTheDocument();
+    expect(screen.getByText("10:30 UTC – 11:00 UTC")).toBeInTheDocument();
+    expect(screen.getByText("30 мин")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    expect(screen.getByText("Укажите имя гостя")).toBeInTheDocument();
+    expect(screen.getByText("Укажите email гостя")).toBeInTheDocument();
+    expect(mockedCreateBooking).not.toHaveBeenCalled();
+
+    const nameInput = screen.getByLabelText("Имя гостя");
+    const emailInput = screen.getByLabelText("Email гостя");
+    await user.type(nameInput, "  Иван Петров  ");
+    await user.type(emailInput, "ivan@example");
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    expect(screen.getByText("Укажите корректный email")).toBeInTheDocument();
+    expect(nameInput).toHaveValue("  Иван Петров  ");
+    expect(emailInput).toHaveValue("ivan@example");
+    expect(screen.getByText("Данные гостя")).toBeInTheDocument();
+
+    fireEvent.change(nameInput, { target: { value: "Иван\tПетров" } });
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    expect(screen.getByText("Имя гостя содержит недопустимые символы")).toBeInTheDocument();
+    expect(nameInput).toHaveValue("Иван\tПетров");
+
+    fireEvent.change(nameInput, { target: { value: "я".repeat(101) } });
+    fireEvent.change(emailInput, { target: { value: "а".repeat(243) + "@example.com" } });
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    expect(screen.getByText("Имя гостя не должно превышать 100 символов")).toBeInTheDocument();
+    expect(screen.getByText("Email гостя не должен превышать 254 символа")).toBeInTheDocument();
+    expect(mockedCreateBooking).not.toHaveBeenCalled();
+
+    fireEvent.change(nameInput, { target: { value: "  Иван Петров  " } });
+    fireEvent.change(emailInput, { target: { value: "  ivan@example.com  " } });
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    expect(screen.getByRole("button", { name: "Подтвердить запись" })).toBeInTheDocument();
+    expect(screen.getByText("Иван Петров")).toBeInTheDocument();
+    expect(screen.getByText("ivan@example.com")).toBeInTheDocument();
+  });
+
+  it("creates a booking, shows the confirmation alert and resets the wizard", async () => {
+    const user = userEvent.setup();
+    mockedCreateBooking.mockResolvedValue({ data: BOOKING_1030, error: undefined });
+    await openGuestStep(user);
+
+    await user.type(screen.getByLabelText("Имя гостя"), "  Иван Петров  ");
+    await user.type(screen.getByLabelText("Email гостя"), "  ivan@example.com  ");
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    await user.click(screen.getByRole("button", { name: "Подтвердить запись" }));
+
+    expect(mockedCreateBooking).toHaveBeenCalledWith({
+      body: {
+        meetingTypeId: CONSULTATION.id,
+        start: SLOT_1030.start,
+        guestName: "Иван Петров",
+        guestEmail: "ivan@example.com",
+      },
+    });
+    expect(await screen.findByText("Бронь подтверждена")).toBeInTheDocument();
+    expect(screen.getByText("Консультация")).toBeInTheDocument();
+    expect(screen.getByText("ср, 9 дек 2026")).toBeInTheDocument();
+    expect(screen.getByText("10:30 UTC – 11:00 UTC")).toBeInTheDocument();
+    expect(screen.getByText("Иван Петров")).toBeInTheDocument();
+    expect(screen.getByText("ivan@example.com")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Записаться ещё раз" }));
+    expect(screen.getByRole("radio", { name: /Консультация/ })).not.toBeChecked();
+    expect(screen.queryByText("Бронь подтверждена")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Имя гостя")).not.toBeInTheDocument();
+  });
+
+  it("returns to slot selection on 409 conflict, refetches slots and keeps guest values", async () => {
+    const user = userEvent.setup();
+    mockedListAvailableSlots.mockReset();
+    mockedListAvailableSlots.mockResolvedValueOnce({
+      data: { items: [SLOT_1030, SLOT_1100] },
+      error: undefined,
+    });
+    mockedListAvailableSlots.mockResolvedValueOnce({
+      data: { items: [SLOT_1100] },
+      error: undefined,
+    });
+    mockedCreateBooking.mockResolvedValue({
+      data: undefined,
+      error: { code: "SLOT_TAKEN", message: "Выбранное время уже занято" },
+    });
+
+    await openDateTimeStep(user);
+    await user.click(screen.getByRole("radio", { name: "ср, 9 дек" }));
+    await user.click(await screen.findByRole("button", { name: "10:30 UTC" }));
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    await user.type(screen.getByLabelText("Имя гостя"), "Иван");
+    await user.type(screen.getByLabelText("Email гостя"), "ivan@example.com");
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    await user.click(screen.getByRole("button", { name: "Подтвердить запись" }));
+
+    expect(await screen.findByText("Выбранное время уже занято")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "ср, 9 дек" })).toBeChecked();
+    await waitFor(() => {
+      expect(mockedListAvailableSlots).toHaveBeenCalledTimes(2);
+    });
+    expect(mockedListAvailableSlots).toHaveBeenLastCalledWith({
+      path: { meetingTypeId: CONSULTATION.id },
+      query: { from: "2026-12-09", to: "2026-12-09" },
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "10:30 UTC" })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: "11:00 UTC" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Далее" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "11:00 UTC" }));
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    expect(screen.getByLabelText("Имя гостя")).toHaveValue("Иван");
+    expect(screen.getByLabelText("Email гостя")).toHaveValue("ivan@example.com");
+    expect(screen.getByText("11:00 UTC – 11:30 UTC")).toBeInTheDocument();
+  });
+
+  it("treats a stale slot error as a conflict and refetches slots", async () => {
+    const user = userEvent.setup();
+    mockedCreateBooking.mockResolvedValue({
+      data: undefined,
+      error: {
+        code: "SLOT_OUT_OF_WINDOW",
+        message: "Старт вне рабочих часов или 14-дневного окна",
+      },
+    });
+    await openGuestStep(user);
+
+    await user.type(screen.getByLabelText("Имя гостя"), "Иван");
+    await user.type(screen.getByLabelText("Email гостя"), "ivan@example.com");
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    await user.click(screen.getByRole("button", { name: "Подтвердить запись" }));
+
+    expect(await screen.findByText("Выбранное время уже занято")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(mockedListAvailableSlots).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByText("Подтвердить запись")).not.toBeInTheDocument();
+  });
+
+  it("shows a fallback error when booking creation fails with 500", async () => {
+    const user = userEvent.setup();
+    mockedCreateBooking.mockResolvedValue({
+      data: undefined,
+      error: { code: "INTERNAL_ERROR", message: "Внутренняя ошибка сервера" },
+    });
+    await openGuestStep(user);
+
+    await user.type(screen.getByLabelText("Имя гостя"), "Иван");
+    await user.type(screen.getByLabelText("Email гостя"), "ivan@example.com");
+    await user.click(screen.getByRole("button", { name: "Далее" }));
+    await user.click(screen.getByRole("button", { name: "Подтвердить запись" }));
+
+    expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Подтвердить запись" })).toBeInTheDocument();
+    expect(screen.getByText("ivan@example.com")).toBeInTheDocument();
+  });
+});
+
+const SECOND_TYPE: MeetingType = {
+  id: "22222222-2222-4222-8222-222222222222",
+  title: "Разработка",
+  description: "Обсуждение кода",
+  durationMinutes: 60,
+  createdAt: "2026-12-10T09:00:00Z",
+};
+
+const BOOKING_LATER: Booking = {
+  id: "44444444-4444-4444-8444-444444444444",
+  meetingTypeId: SECOND_TYPE.id,
+  meetingTypeTitle: "Разработка",
+  start: "2026-12-09T11:00:00Z",
+  end: "2026-12-09T12:00:00Z",
+  guestName: "Мария",
+  guestEmail: "maria@example.com",
+  createdAt: "2026-12-09T10:00:00Z",
+};
+
+function badgeRoot(element: HTMLElement): HTMLElement {
+  return element.closest(".mantine-Badge-root") ?? element;
+}
+
+describe("Organizer upcoming meetings", () => {
+  it("loads upcoming bookings, sorts them by start and shows badges and guest data without actions", async () => {
+    const user = userEvent.setup();
+    mockedListMeetingTypes.mockResolvedValue({
+      data: { items: [CONSULTATION, SECOND_TYPE] },
+      error: undefined,
+    });
+    mockedListBookings.mockResolvedValue({
+      data: { items: [BOOKING_LATER, BOOKING_1030] },
+      error: undefined,
+    });
+
+    renderAt("/organizer");
+    await screen.findByText("Разбор задачи");
+    expect(mockedListBookings).toHaveBeenCalledWith({ query: { upcoming: true } });
+
+    const typesTable = screen.getByRole("table");
+    const consultationBadgeBefore = badgeRoot(within(typesTable).getByText("Консультация"));
+    const consultationSignature = `${consultationBadgeBefore.className}|${consultationBadgeBefore.getAttribute("style") ?? ""}`;
+
+    await user.click(screen.getByRole("tab", { name: "Предстоящие встречи" }));
+    const table = screen.getByRole("table");
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+
+    const firstRow = rows[1];
+    expect(within(firstRow).getByText("Консультация")).toBeInTheDocument();
+    expect(firstRow).toHaveTextContent(/9 дек/);
+    expect(firstRow).toHaveTextContent("10:30–11:00 UTC");
+    expect(within(firstRow).getByText("Иван Петров")).toBeInTheDocument();
+    expect(within(firstRow).getByText("ivan@example.com")).toBeInTheDocument();
+    const consultationBadge = badgeRoot(within(firstRow).getByText("Консультация"));
+    expect(`${consultationBadge.className}|${consultationBadge.getAttribute("style") ?? ""}`).toBe(
+      consultationSignature,
+    );
+
+    const secondRow = rows[2];
+    expect(within(secondRow).getByText("Разработка")).toBeInTheDocument();
+    expect(secondRow).toHaveTextContent(/9 дек/);
+    expect(secondRow).toHaveTextContent("11:00–12:00 UTC");
+    expect(within(secondRow).getByText("Мария")).toBeInTheDocument();
+    expect(within(secondRow).getByText("maria@example.com")).toBeInTheDocument();
+    expect(within(table).queryAllByRole("button")).toHaveLength(0);
+    expect(within(table).queryAllByRole("link")).toHaveLength(0);
+  });
+
+  it("shows the empty state and calls listBookings with upcoming=true", async () => {
+    const user = userEvent.setup();
+    renderAt("/organizer");
+
+    expect(
+      await screen.findByText(
+        "Типов встреч пока нет — создайте первый, чтобы гости могли записаться",
+      ),
+    ).toBeInTheDocument();
+    expect(mockedListBookings).toHaveBeenCalledWith({ query: { upcoming: true } });
+
+    await user.click(screen.getByRole("tab", { name: "Предстоящие встречи" }));
+    expect(
+      screen.getByText("Предстоящих встреч нет. Записи появятся, когда гости забронируют слоты"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a fallback error when upcoming bookings fail to load and retries", async () => {
+    const user = userEvent.setup();
+    mockedListBookings.mockReset();
+    mockedListBookings.mockResolvedValueOnce({
+      data: undefined,
+      error: { code: "INTERNAL_ERROR", message: "Внутренняя ошибка сервера" },
+    });
+    mockedListBookings.mockResolvedValueOnce({
+      data: { items: [BOOKING_1030] },
+      error: undefined,
+    });
+    mockedListMeetingTypes.mockResolvedValue({
+      data: { items: [CONSULTATION] },
+      error: undefined,
+    });
+
+    renderAt("/organizer");
+
+    expect(await screen.findByText(LOAD_ERROR_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByText("Ошибка загрузки")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Повторить" }));
+    await waitFor(() => {
+      expect(mockedListBookings).toHaveBeenCalledTimes(2);
+    });
+    await user.click(await screen.findByRole("tab", { name: "Предстоящие встречи" }));
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("Иван Петров")).toBeInTheDocument();
   });
 });

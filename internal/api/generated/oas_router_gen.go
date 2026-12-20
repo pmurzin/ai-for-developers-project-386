@@ -14,6 +14,9 @@ var (
 	rn1AllowedHeaders = map[string]string{
 		"POST": "Content-Type",
 	}
+	rn3AllowedHeaders = map[string]string{
+		"POST": "Content-Type",
+	}
 )
 
 func (s *Server) cutPrefix(path string) (string, bool) {
@@ -79,6 +82,33 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					break
 				}
 				switch elem[0] {
+				case 'b': // Prefix: "bookings"
+
+					if l := len("bookings"); len(elem) >= l && elem[0:l] == "bookings" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "GET":
+							s.handleListBookingsRequest([0]string{}, elemIsEscaped, w, r)
+						case "POST":
+							s.handleCreateBookingRequest([0]string{}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, notAllowedParams{
+								allowedMethods: "GET,POST",
+								allowedHeaders: rn1AllowedHeaders,
+								acceptPost:     "application/json",
+								acceptPatch:    "",
+							})
+						}
+
+						return
+					}
+
 				case 'm': // Prefix: "meeting-types"
 
 					if l := len("meeting-types"); len(elem) >= l && elem[0:l] == "meeting-types" {
@@ -96,7 +126,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						default:
 							s.notAllowed(w, r, notAllowedParams{
 								allowedMethods: "GET,POST",
-								allowedHeaders: rn1AllowedHeaders,
+								allowedHeaders: rn3AllowedHeaders,
 								acceptPost:     "application/json",
 								acceptPatch:    "",
 							})
@@ -321,6 +351,40 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 					break
 				}
 				switch elem[0] {
+				case 'b': // Prefix: "bookings"
+
+					if l := len("bookings"); len(elem) >= l && elem[0:l] == "bookings" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch method {
+						case "GET":
+							r.name = ListBookingsOperation
+							r.summary = ""
+							r.operationID = "listBookings"
+							r.operationGroup = ""
+							r.pathPattern = "/api/v1/bookings"
+							r.args = args
+							r.count = 0
+							return r, true
+						case "POST":
+							r.name = CreateBookingOperation
+							r.summary = ""
+							r.operationID = "createBooking"
+							r.operationGroup = ""
+							r.pathPattern = "/api/v1/bookings"
+							r.args = args
+							r.count = 0
+							return r, true
+						default:
+							return
+						}
+					}
+
 				case 'm': // Prefix: "meeting-types"
 
 					if l := len("meeting-types"); len(elem) >= l && elem[0:l] == "meeting-types" {

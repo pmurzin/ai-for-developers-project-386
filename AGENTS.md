@@ -37,7 +37,7 @@ Dev-процессы: `mise daemons status`, `mise daemons logs api`, `mise daem
 - `cmd/server/main.go` — точка входа; `internal/web/` — `//go:embed all:dist` для статики.
 - `web/src/` — React + TypeScript + Vite + Mantine; `/book` — мастер выбора типа встречи, даты/времени, данных гостя и подтверждения с пустыми состояниями и fallback ошибок; `/organizer` — типы встреч и предстоящие встречи; `web/src/api/generated/` — сгенерированный hey-api SDK.
 - `e2e/` и `playwright.config.ts` — браузерные E2E-тесты Playwright (@playwright/test) против настоящего Go-сервера со встроенным фронтендом на `:18080`, без подмены API бронирования; сценарии бронирования и конфликта 60/30 минут.
-- `mise.toml` / `mise.lock` — инструменты, daemons и задачи; `hk.pkl` — Git-хуки; `.github/workflows/ci.yml` — CI (устанавливает Chromium для Playwright перед `mise run check`).
+- `mise.toml` / `mise.lock` — инструменты, daemons и задачи; `hk.pkl` — Git-хуки; `.github/workflows/ci.yml` — CI (устанавливает Chromium для Playwright перед `mise run check`); `.github/workflows/release-please.yml` — release-please в basic-режиме (`release-type: go`, `googleapis/release-please-action` v5.0.4 по SHA) на push в `main`: ведёт корневой `CHANGELOG.md` в release PR и создаёт тег/GitHub Release, без manifest-конфигов и version-файла; `info.version` OpenAPI и Docker registry не затрагиваются.
 - `docs/demo.cast` — короткая демо-запись asciinema v2, ссылка на неё — в разделе «Демо» README.
 
 ## Правила

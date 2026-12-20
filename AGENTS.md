@@ -8,11 +8,12 @@
 
 ```bash
 mise install           # инструменты из mise.toml + Git-хуки
-mise run setup         # npm ci
+mise run setup         # npm ci + Chromium для Playwright
 mise run dev           # API :8080 и Vite :5173 как daemons
 
 mise run check         # обязательная агрегатная проверка перед завершением задачи
 mise run test          # go test -race ./... + Vitest
+mise run e2e           # Playwright против собранного Go-сервера :18080
 mise run lint          # golangci-lint + oxlint + arbitre
 mise run format:check  # golangci-lint fmt --diff + oxfmt --check
 mise run typecheck     # tsc -b
@@ -35,7 +36,8 @@ Dev-процессы: `mise daemons status`, `mise daemons logs api`, `mise daem
 - `internal/app/` — сборка `http.ServeMux`, статика, `/docs` со Swagger UI, `/openapi.yaml`, SPA-fallback и integration-тесты через `httptest` и сгенерированный ogen-клиент.
 - `cmd/server/main.go` — точка входа; `internal/web/` — `//go:embed all:dist` для статики.
 - `web/src/` — React + TypeScript + Vite + Mantine; `/book` — мастер выбора типа встречи, даты/времени, данных гостя и подтверждения с пустыми состояниями и fallback ошибок; `/organizer` — типы встреч и предстоящие встречи; `web/src/api/generated/` — сгенерированный hey-api SDK.
-- `mise.toml` / `mise.lock` — инструменты, daemons и задачи; `hk.pkl` — Git-хуки; `.github/workflows/ci.yml` — CI.
+- `e2e/` и `playwright.config.ts` — браузерные E2E-тесты Playwright (@playwright/test) против настоящего Go-сервера со встроенным фронтендом на `:18080`, без подмены API бронирования; сценарии бронирования и конфликта 60/30 минут.
+- `mise.toml` / `mise.lock` — инструменты, daemons и задачи; `hk.pkl` — Git-хуки; `.github/workflows/ci.yml` — CI (устанавливает Chromium для Playwright перед `mise run check`).
 - `docs/demo.cast` — короткая демо-запись asciinema v2, ссылка на неё — в разделе «Демо» README.
 
 ## Правила

@@ -9,9 +9,11 @@
 
 ```bash
 mise install       # инструменты + mise.lock, затем хук postinstall ставит Git-хуки
-mise run setup     # npm ci
+mise run setup     # npm ci + Chromium для Playwright
 mise run dev       # API :8080 и frontend :5173 как daemons
 ```
+
+Если браузер Playwright не установился вместе с `mise run setup` (например, на Linux не хватает системных библиотек), установите его вручную: `npx playwright install --with-deps chromium` (или `npx playwright install chromium` без установки системных зависимостей).
 
 Если Git-хуки не установились (например, mise уже был установлен до клонирования), выполните:
 
@@ -34,10 +36,11 @@ Vite проксирует `/api`, `/docs`, `/openapi.yaml` и `/healthz` на `h
 
 | Команда | Что делает |
 |---|---|
-| `mise run setup` | Устанавливает npm-зависимости (`npm ci`) |
+| `mise run setup` | Устанавливает npm-зависимости (`npm ci`) и Chromium для Playwright |
 | `mise run dev` | Запускает API и frontend как daemons |
-| `mise run check` | Агрегатная проверка: `api:check`, формат, линтеры, типы, сборка, тесты Go и Vitest |
+| `mise run check` | Агрегатная проверка: `api:check`, формат, линтеры, типы, сборка, тесты Go и Vitest, браузерный E2E |
 | `mise run test` | `go test -race ./...` и Vitest |
+| `mise run e2e` | Собирает приложение и запускает Playwright против настоящего Go-сервера на `:18080` |
 | `mise run lint` | `golangci-lint`, `oxlint`, `arbitre` |
 | `mise run format:check` | Проверка форматирования Go и TypeScript |
 | `mise run typecheck` | `tsc -b` для фронтенда |
@@ -109,7 +112,7 @@ docs: describe mise workflow
 
 `.github/workflows/ci.yml` запускается на каждый push и содержит два job-а:
 
-- `check` — `npm ci` и `mise run check`;
+- `check` — `npm ci`, установка Chromium с системными зависимостями (`npx playwright install --with-deps chromium`) и `mise run check`;
 - `docker` — `mise run docker:smoke`.
 
 `mise-action` устанавливает инструменты из `mise.toml`; action-ы закреплены по полным SHA. `.github/workflows/hexlet-check.yml` не изменяется.

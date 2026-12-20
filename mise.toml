@@ -26,8 +26,13 @@ run = "exec npm run dev -w web"
 ready_port = 5173
 
 [tasks.setup]
-description = "Install frontend dependencies"
-run = "npm ci"
+description = "Install frontend dependencies and the Playwright Chromium browser"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+npm ci
+npx playwright install chromium
+"""
 
 [tasks."hooks:install"]
 description = "Install Git hooks with hk"
@@ -111,17 +116,22 @@ npm run build -w web
 go build -o bin/server ./cmd/server
 """
 
+[tasks.e2e]
+description = "Run browser E2E tests against the built Go server"
+run = "npm run e2e"
+
 [tasks.fix]
 description = "Apply automatic fixes with hk"
 run = "hk fix --all"
 
 [tasks.check]
-description = "Run codegen checks, lint, formatting, types, tests, and build"
+description = "Run codegen checks, lint, formatting, types, tests, and browser E2E"
 run = [
   { task = "api:check" },
   { tasks = ["format:check", "lint", "typecheck"] },
   { task = "build" },
   { task = "test" },
+  { task = "e2e" },
 ]
 
 [tasks."docker:build"]

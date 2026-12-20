@@ -6,7 +6,7 @@
 
 Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
 
-> **Статус:** реализован полный функционал MVP: Go-сервер со встроенным React/Mantine-фронтендом, `GET /healthz`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST|GET /api/v1/bookings`, кабинет организатора `/organizer` с созданием типов встреч и вкладкой «Предстоящие встречи», мастер `/book` из шагов «Тип встречи» → «Дата и время» → «Данные гостя» → «Подтверждение» с выбором слота в 14-дневном окне UTC, пустыми состояниями и обработкой конфликта `409`, Swagger UI на `/docs` и `/openapi.yaml` из встроенной копии спецификации, сквозная генерация OpenAPI/Go/TypeScript SDK, тесты, линтеры, mise, hk, CI и демо-запись.
+> **Статус:** реализован полный функционал MVP: Go-сервер со встроенным React/Mantine-фронтендом, `GET /healthz`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST|GET /api/v1/bookings`, кабинет организатора `/organizer` с созданием типов встреч и вкладкой «Предстоящие встречи», мастер `/book` из шагов «Тип встречи» → «Дата и время» → «Данные гостя» → «Подтверждение» с выбором слота в 14-дневном окне UTC, пустыми состояниями и обработкой конфликта `409`, Swagger UI на `/docs` и `/openapi.yaml` из встроенной копии спецификации, сквозная генерация OpenAPI/Go/TypeScript SDK, тесты Go и Vitest, браузерный E2E Playwright против настоящего сервера, линтеры, mise, hk, CI и демо-запись.
 
 ## О проекте
 
@@ -115,7 +115,7 @@
 | Инструменты | mise, hk, golangci-lint, oxlint, oxfmt, arbitre |
 | Хранение | В памяти процесса |
 | Контейнеризация | Docker, Docker Compose |
-| Тесты | `go test`, Vitest, `go test -race`, contract- и integration-тесты |
+| Тесты | `go test`, Vitest, `go test -race`, contract- и integration-тесты, Playwright E2E |
 
 Почему такой набор:
 
@@ -302,6 +302,9 @@ mise run api:check
 │   │   └── App.tsx           # маршруты и заголовки страниц
 │   ├── vite.config.ts
 │   └── package.json
+├── e2e/
+│   └── booking.spec.ts       # браузерные сценарии Playwright против реального сервера
+├── playwright.config.ts      # конфигурация Playwright и запуск Go-сервера :18080
 ├── .golangci.yml
 ├── Dockerfile
 ├── compose.yaml
@@ -367,9 +370,11 @@ docker compose down
 
 ```bash
 mise install
-mise run setup
+mise run setup     # npm ci + Chromium для Playwright
 mise run dev
 ```
+
+Если браузер Playwright не установился вместе с `mise run setup`, установите его вручную: `npx playwright install --with-deps chromium` (на Linux — с системными зависимостями) или `npx playwright install chromium`.
 
 `mise run dev` поднимает два daemon-процесса:
 
@@ -388,7 +393,7 @@ mise daemons stop
 Проверки перед коммитом:
 
 ```bash
-mise run check     # генерация, линтеры, формат, типы, сборка и smoke-тесты
+mise run check     # генерация, линтеры, формат, типы, сборка, тесты Go/Vitest и браузерный E2E
 mise run fix       # автоисправления через hk
 ```
 
@@ -442,7 +447,7 @@ docker rm -f booking-calendar
 ## Тесты и проверки
 
 ```bash
-# Одна агрегатная проверка: api:check, линтеры, формат, типы, сборка и smoke-тесты
+# Одна агрегатная проверка: api:check, линтеры, формат, типы, сборка, тесты Go/Vitest и Playwright E2E
 mise run check
 
 # По отдельности
@@ -451,6 +456,7 @@ mise run lint
 mise run format:check
 mise run typecheck
 mise run test
+mise run e2e
 mise run build
 ```
 
@@ -458,13 +464,14 @@ mise run build
 
 - Go: integration-тесты через `httptest` и сгенерированный ogen-клиент — `GET /healthz`, профиль организатора (совпадает с `DefaultCalendarParams`), `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots` (сетка, длительности, `from`/`to` и обрезка окна, таксономия ошибок), `POST|GET /api/v1/bookings` (сквозной сценарий, валидация гостя и слота, конфликты, включая частичное пересечение разных типов, фильтр `upcoming` и сортировка, атомарность и race-тест на 32 горутины), JSON `404 NOT_FOUND` вне контракта, SPA-fallback, `/docs` со Swagger UI и совпадение `/openapi.yaml` из embed с закоммиченным `openapi/openapi.yaml`; табличные тесты доменной валидации, сетки слотов, пересечений и диапазона дат; `go test -race ./...`.
 - Фронтенд: Vitest + Testing Library рендерят `App` в `MemoryRouter` + `MantineProvider` с моками сгенерированного SDK и проверяют главную страницу, `/book` (мастер из четырёх шагов, disabled-переходы, выходные, один запрос слотов на всё 14-дневное окно и группировка по дням, канонические пустые состояния для отсутствия типов, пустого окна и пустого рабочего дня, загрузка и выбор слотов, сводка и inline-валидация данных гостя, подтверждение и сброс мастера, `409`/протухший слот с перезапросом слотов и сохранением данных, fallback «Не удалось выполнить запрос. Попробуйте ещё раз» при 500, сетевой ошибке, не-JSON ответе и неизвестном коде с повтором), кабинет `/organizer` (вкладки, создание типа, inline-валидацию, порядок списка, таблица предстоящих встреч с сортировкой и Badge, пустые состояния и ошибки загрузки, параметры календаря из профиля), страницу «Страница не найдена» и заголовки вкладок.
+- Браузерный E2E (Playwright): тесты запускают собранный Go-сервер со встроенным фронтендом на `:18080` и работают с настоящим API без подмены ответов. Проверяются сквозной сценарий «организатор создаёт тип → гость выбирает тип, день и слот, вводит данные и подтверждает → организатор видит запись в предстоящих встречах, а слот исчезает из доступных» и конфликт частичного наложения встреч разной длительности: 60-минутная в 10:00 и 30-минутная в 10:30 с ответом `409 SLOT_TAKEN`, красным Alert, обновлением слотов и сохранением данных гостя.
 - Генерация: `api:check` заново собирает OpenAPI, Go-сервер и TypeScript SDK и падает при расхождении с закоммиченными файлами.
 
 ## CI и Git-хуки
 
 `.github/workflows/ci.yml` запускается на каждый push:
 
-- job `check` устанавливает инструменты через `mise-action`, выполняет `npm ci` и `mise run check`;
+- job `check` устанавливает инструменты через `mise-action`, выполняет `npm ci`, устанавливает Chromium с системными зависимостями (`npx playwright install --with-deps chromium`) и запускает `mise run check`;
 - job `docker` собирает образ и выполняет `mise run docker:smoke`;
 - action-ы закреплены по полным SHA.
 

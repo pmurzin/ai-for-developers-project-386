@@ -12,6 +12,9 @@ bin/
 coverage/
 .vitest/
 *.tsbuildinfo
+test-results/
+playwright-report/
+blob-report/
 
 # Local env
 .env

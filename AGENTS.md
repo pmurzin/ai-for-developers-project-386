@@ -45,3 +45,17 @@ Dev-процессы: `mise daemons status`, `mise daemons logs api`, `mise daem
 - `pre-commit` запускает быстрые проверки `hk`, `pre-push` — `mise run check`; аварийный обход — `HK=0 git commit ...` только в исключительных случаях.
 - Не изменяйте `.github/workflows/hexlet-check.yml` и не переименовывайте репозиторий.
 - Перед коммитом должен проходить `mise run check`; если меняли контракт — дополнительно `mise run api:check`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues и спеки живут в GitHub Issues (`pmurzin/ai-for-developers-project-386`) через `gh` CLI. См. `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Пять дефолтных ролей: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. См. `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+single-context: `GLOSSARY.md` и `docs/adr/` в корне. См. `docs/agents/domain.md`.

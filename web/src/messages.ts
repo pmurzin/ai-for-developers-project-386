@@ -1,6 +1,8 @@
+import type { ErrorCode } from "./api/generated";
+
 export const LOAD_ERROR_MESSAGE = "Не удалось выполнить запрос. Попробуйте ещё раз";
 
-const KNOWN_ERROR_CODES = new Set([
+const KNOWN_ERROR_CODES: ReadonlySet<string> = new Set<ErrorCode>([
   "VALIDATION_ERROR",
   "SLOT_OUT_OF_WINDOW",
   "MEETING_TYPE_NOT_FOUND",

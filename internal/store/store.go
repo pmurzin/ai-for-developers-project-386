@@ -85,8 +85,7 @@ func (s *Store) CreateBooking(input domain.BookingInput, now time.Time) (domain.
 	}
 	candidate := domain.Slot{Start: start, End: start.Add(duration)}
 	for _, booking := range s.bookings {
-		booked := domain.Slot{Start: booking.Start, End: booking.End}
-		if domain.Overlaps(candidate, booked) {
+		if domain.Overlaps(candidate, booking.Slot()) {
 			return domain.Booking{}, domain.ErrSlotTaken
 		}
 	}
@@ -110,23 +109,22 @@ func (s *Store) Bookings() []domain.Booking {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	result := make([]domain.Booking, 0, len(s.bookings))
-	for _, booking := range s.bookings {
-		result = append(result, booking)
-	}
-	sortBookings(result)
-	return result
+	return s.bookingSnapshot(time.Time{}, false)
 }
 
 // ListBookings returns a snapshot of bookings sorted by start ascending.
 // When upcomingOnly is true, only bookings with end > now are returned,
 // including already started bookings that have not ended yet.
 func (s *Store) ListBookings(now time.Time, upcomingOnly bool) []domain.Booking {
-	now = now.UTC()
-
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
+	return s.bookingSnapshot(now.UTC(), upcomingOnly)
+}
+
+// bookingSnapshot builds a sorted booking snapshot. Caller must hold at least
+// a read lock.
+func (s *Store) bookingSnapshot(now time.Time, upcomingOnly bool) []domain.Booking {
 	result := make([]domain.Booking, 0, len(s.bookings))
 	for _, booking := range s.bookings {
 		if upcomingOnly && !booking.End.After(now) {

@@ -30,6 +30,11 @@ type Booking struct {
 	CreatedAt        time.Time
 }
 
+// Slot returns the time interval occupied by the booking.
+func (b Booking) Slot() Slot {
+	return Slot{Start: b.Start, End: b.End}
+}
+
 // BookingInput is the data needed to create a booking.
 type BookingInput struct {
 	MeetingTypeID uuid.UUID

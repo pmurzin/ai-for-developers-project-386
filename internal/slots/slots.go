@@ -37,6 +37,39 @@ func parseClock(value string) (int, bool) {
 	return parsed.Hour()*60 + parsed.Minute(), true
 }
 
+type workHours struct {
+	startMinutes int
+	endMinutes   int
+	stepMinutes  int
+}
+
+func parseWorkHours() (workHours, bool) {
+	params := domain.DefaultCalendarParams
+	startMinutes, ok := parseClock(params.WorkStart)
+	if !ok {
+		return workHours{}, false
+	}
+	endMinutes, ok := parseClock(params.WorkEnd)
+	if !ok {
+		return workHours{}, false
+	}
+	if params.SlotStepMinutes <= 0 {
+		return workHours{}, false
+	}
+	return workHours{
+		startMinutes: startMinutes,
+		endMinutes:   endMinutes,
+		stepMinutes:  params.SlotStepMinutes,
+	}, true
+}
+
+func workdayBounds(day time.Time, hours workHours) (time.Time, time.Time) {
+	base := StartOfUTCDay(day)
+	workStart := base.Add(time.Duration(hours.startMinutes) * time.Minute)
+	workEnd := base.Add(time.Duration(hours.endMinutes) * time.Minute)
+	return workStart, workEnd
+}
+
 // CandidatesOn returns all grid slots of a working day for the given
 // duration, without bookings or the current time. The grid is shared by all
 // meeting types: work start + slot step. A candidate is valid when
@@ -46,24 +79,12 @@ func CandidatesOn(day time.Time, duration time.Duration) []domain.Slot {
 		return []domain.Slot{}
 	}
 
-	params := domain.DefaultCalendarParams
-	startMinutes, ok := parseClock(params.WorkStart)
+	hours, ok := parseWorkHours()
 	if !ok {
 		return []domain.Slot{}
 	}
-	endMinutes, ok := parseClock(params.WorkEnd)
-	if !ok {
-		return []domain.Slot{}
-	}
-	if params.SlotStepMinutes <= 0 {
-		return []domain.Slot{}
-	}
-
-	utcDay := day.UTC()
-	base := time.Date(utcDay.Year(), utcDay.Month(), utcDay.Day(), 0, 0, 0, 0, time.UTC)
-	workStart := base.Add(time.Duration(startMinutes) * time.Minute)
-	workEnd := base.Add(time.Duration(endMinutes) * time.Minute)
-	step := time.Duration(params.SlotStepMinutes) * time.Minute
+	workStart, workEnd := workdayBounds(day, hours)
+	step := time.Duration(hours.stepMinutes) * time.Minute
 
 	candidates := make([]domain.Slot, 0)
 	for start := workStart; !start.Add(duration).After(workEnd); start = start.Add(step) {
@@ -88,8 +109,7 @@ func AvailableOn(day time.Time, duration time.Duration, bookings []domain.Bookin
 		}
 		busy := false
 		for _, booking := range bookings {
-			booked := domain.Slot{Start: booking.Start, End: booking.End}
-			if domain.Overlaps(candidate, booked) {
+			if domain.Overlaps(candidate, booking.Slot()) {
 				busy = true
 				break
 			}
@@ -187,15 +207,8 @@ func ValidateStart(start time.Time, duration time.Duration, now time.Time) error
 	now = now.UTC()
 	params := domain.DefaultCalendarParams
 
-	startMinutes, ok := parseClock(params.WorkStart)
-	if !ok {
-		return domain.ErrSlotOutOfWindow
-	}
-	endMinutes, ok := parseClock(params.WorkEnd)
-	if !ok {
-		return domain.ErrSlotOutOfWindow
-	}
-	if params.SlotStepMinutes <= 0 || duration <= 0 {
+	hours, ok := parseWorkHours()
+	if !ok || duration <= 0 {
 		return domain.ErrSlotOutOfWindow
 	}
 
@@ -203,8 +216,8 @@ func ValidateStart(start time.Time, duration time.Duration, now time.Time) error
 		return domain.NewValidationError(MessageStartNotOnGrid)
 	}
 	minutes := start.Hour()*60 + start.Minute()
-	offset := minutes - startMinutes
-	if offset%params.SlotStepMinutes != 0 {
+	offset := minutes - hours.startMinutes
+	if offset%hours.stepMinutes != 0 {
 		return domain.NewValidationError(MessageStartNotOnGrid)
 	}
 
@@ -217,10 +230,10 @@ func ValidateStart(start time.Time, duration time.Duration, now time.Time) error
 	if !isWorkingDay(day) {
 		return domain.ErrSlotOutOfWindow
 	}
-	if minutes < startMinutes || minutes >= endMinutes {
+	if minutes < hours.startMinutes || minutes >= hours.endMinutes {
 		return domain.ErrSlotOutOfWindow
 	}
-	workEnd := day.Add(time.Duration(endMinutes) * time.Minute)
+	_, workEnd := workdayBounds(day, hours)
 	if start.Add(duration).After(workEnd) {
 		return domain.ErrSlotOutOfWindow
 	}

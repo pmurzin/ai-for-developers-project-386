@@ -8,6 +8,14 @@ import (
 
 // Handler handles operations described by OpenAPI v3 specification.
 type Handler interface {
+	// CreateMeetingType implements createMeetingType operation.
+	//
+	// POST /api/v1/meeting-types
+	CreateMeetingType(ctx context.Context, req *CreateMeetingTypeRequest) (CreateMeetingTypeRes, error)
+	// GetOrganizerProfile implements getOrganizerProfile operation.
+	//
+	// GET /api/v1/organizer
+	GetOrganizerProfile(ctx context.Context) (*OrganizerProfile, error)
 	// Healthz implements healthz operation.
 	//
 	// GET /healthz

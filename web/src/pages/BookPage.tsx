@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { listMeetingTypes, type MeetingType } from "../api/generated";
+import { LOAD_ERROR_MESSAGE } from "../messages";
 
-export const BOOK_LOAD_ERROR_MESSAGE = "Не удалось выполнить запрос. Попробуйте ещё раз";
+export const BOOK_LOAD_ERROR_MESSAGE = LOAD_ERROR_MESSAGE;
 
 type LoadState =
   | { status: "loading" }

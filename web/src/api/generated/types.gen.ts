@@ -9,6 +9,12 @@ export type ApiError = {
     message: string;
 };
 
+export type CreateMeetingTypeRequest = {
+    title: string;
+    description: string;
+    durationMinutes: number;
+};
+
 export type ErrorCode = 'VALIDATION_ERROR' | 'SLOT_OUT_OF_WINDOW' | 'MEETING_TYPE_NOT_FOUND' | 'SLOT_TAKEN' | 'NOT_FOUND' | 'INTERNAL_ERROR';
 
 export type Health = {
@@ -25,6 +31,18 @@ export type MeetingType = {
 
 export type MeetingTypeList = {
     items: Array<MeetingType>;
+};
+
+export type OrganizerProfile = {
+    timezone: string;
+    workingDays: Array<number>;
+    workStart: string;
+    workEnd: string;
+    slotStepMinutes: number;
+    windowDays: number;
+    minDurationMinutes: number;
+    maxDurationMinutes: number;
+    durationStepMinutes: number;
 };
 
 export type ListMeetingTypesData = {
@@ -51,6 +69,47 @@ export type ListMeetingTypesResponses = {
 };
 
 export type ListMeetingTypesResponse = ListMeetingTypesResponses[keyof ListMeetingTypesResponses];
+
+export type CreateMeetingTypeData = {
+    body: CreateMeetingTypeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/meeting-types';
+};
+
+export type CreateMeetingTypeErrors = {
+    /**
+     * An unexpected error response.
+     */
+    default: ApiError;
+};
+
+export type CreateMeetingTypeError = CreateMeetingTypeErrors[keyof CreateMeetingTypeErrors];
+
+export type CreateMeetingTypeResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: MeetingType;
+};
+
+export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];
+
+export type GetOrganizerProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/organizer';
+};
+
+export type GetOrganizerProfileResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: OrganizerProfile;
+};
+
+export type GetOrganizerProfileResponse = GetOrganizerProfileResponses[keyof GetOrganizerProfileResponses];
 
 export type HealthzData = {
     body?: never;

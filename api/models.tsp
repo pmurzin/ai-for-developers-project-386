@@ -1,5 +1,9 @@
 namespace BookingCalendar;
 
+model Health {
+  status: "ok";
+}
+
 enum ErrorCode {
   VALIDATION_ERROR,
   SLOT_OUT_OF_WINDOW,
@@ -15,6 +19,18 @@ model ApiError {
   message: string;
 }
 
+model OrganizerProfile {
+  timezone: string;
+  workingDays: int32[];
+  workStart: string;
+  workEnd: string;
+  slotStepMinutes: int32;
+  windowDays: int32;
+  minDurationMinutes: int32;
+  maxDurationMinutes: int32;
+  durationStepMinutes: int32;
+}
+
 model MeetingType {
   @format("uuid")
   id: string;
@@ -22,6 +38,18 @@ model MeetingType {
   description: string;
   durationMinutes: int32;
   createdAt: utcDateTime;
+}
+
+model CreateMeetingTypeRequest {
+  @minLength(1)
+  @maxLength(100)
+  title: string;
+  @minLength(1)
+  @maxLength(500)
+  description: string;
+  @minValue(15)
+  @maxValue(240)
+  durationMinutes: int32;
 }
 
 model MeetingTypeList {

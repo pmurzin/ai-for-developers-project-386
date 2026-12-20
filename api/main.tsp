@@ -14,11 +14,20 @@ namespace BookingCalendar;
 @operationId("healthz")
 op health(): Health;
 
-model Health {
-  status: "ok";
-}
+@route("/api/v1/organizer")
+@get
+@operationId("getOrganizerProfile")
+op getOrganizerProfile(): OrganizerProfile;
 
 @route("/api/v1/meeting-types")
 @get
 @operationId("listMeetingTypes")
 op listMeetingTypes(): MeetingTypeList | ApiError;
+
+@route("/api/v1/meeting-types")
+@post
+@operationId("createMeetingType")
+op createMeetingType(@body body: CreateMeetingTypeRequest): {
+  @statusCode statusCode: 201;
+  @body body: MeetingType;
+} | ApiError;

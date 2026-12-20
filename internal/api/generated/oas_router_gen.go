@@ -10,6 +10,12 @@ import (
 	"github.com/ogen-go/ogen/uri"
 )
 
+var (
+	rn1AllowedHeaders = map[string]string{
+		"POST": "Content-Type",
+	}
+)
+
 func (s *Server) cutPrefix(path string) (string, bool) {
 	prefix := s.cfg.Prefix
 	if prefix == "" {
@@ -60,29 +66,70 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			switch elem[0] {
-			case 'a': // Prefix: "api/v1/meeting-types"
+			case 'a': // Prefix: "api/v1/"
 
-				if l := len("api/v1/meeting-types"); len(elem) >= l && elem[0:l] == "api/v1/meeting-types" {
+				if l := len("api/v1/"); len(elem) >= l && elem[0:l] == "api/v1/" {
 					elem = elem[l:]
 				} else {
 					break
 				}
 
 				if len(elem) == 0 {
-					// Leaf node.
-					switch r.Method {
-					case "GET":
-						s.handleListMeetingTypesRequest([0]string{}, elemIsEscaped, w, r)
-					default:
-						s.notAllowed(w, r, notAllowedParams{
-							allowedMethods: "GET",
-							allowedHeaders: nil,
-							acceptPost:     "",
-							acceptPatch:    "",
-						})
+					break
+				}
+				switch elem[0] {
+				case 'm': // Prefix: "meeting-types"
+
+					if l := len("meeting-types"); len(elem) >= l && elem[0:l] == "meeting-types" {
+						elem = elem[l:]
+					} else {
+						break
 					}
 
-					return
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "GET":
+							s.handleListMeetingTypesRequest([0]string{}, elemIsEscaped, w, r)
+						case "POST":
+							s.handleCreateMeetingTypeRequest([0]string{}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, notAllowedParams{
+								allowedMethods: "GET,POST",
+								allowedHeaders: rn1AllowedHeaders,
+								acceptPost:     "application/json",
+								acceptPatch:    "",
+							})
+						}
+
+						return
+					}
+
+				case 'o': // Prefix: "organizer"
+
+					if l := len("organizer"); len(elem) >= l && elem[0:l] == "organizer" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch r.Method {
+						case "GET":
+							s.handleGetOrganizerProfileRequest([0]string{}, elemIsEscaped, w, r)
+						default:
+							s.notAllowed(w, r, notAllowedParams{
+								allowedMethods: "GET",
+								allowedHeaders: nil,
+								acceptPost:     "",
+								acceptPatch:    "",
+							})
+						}
+
+						return
+					}
+
 				}
 
 			case 'h': // Prefix: "healthz"
@@ -210,29 +257,77 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 				break
 			}
 			switch elem[0] {
-			case 'a': // Prefix: "api/v1/meeting-types"
+			case 'a': // Prefix: "api/v1/"
 
-				if l := len("api/v1/meeting-types"); len(elem) >= l && elem[0:l] == "api/v1/meeting-types" {
+				if l := len("api/v1/"); len(elem) >= l && elem[0:l] == "api/v1/" {
 					elem = elem[l:]
 				} else {
 					break
 				}
 
 				if len(elem) == 0 {
-					// Leaf node.
-					switch method {
-					case "GET":
-						r.name = ListMeetingTypesOperation
-						r.summary = ""
-						r.operationID = "listMeetingTypes"
-						r.operationGroup = ""
-						r.pathPattern = "/api/v1/meeting-types"
-						r.args = args
-						r.count = 0
-						return r, true
-					default:
-						return
+					break
+				}
+				switch elem[0] {
+				case 'm': // Prefix: "meeting-types"
+
+					if l := len("meeting-types"); len(elem) >= l && elem[0:l] == "meeting-types" {
+						elem = elem[l:]
+					} else {
+						break
 					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch method {
+						case "GET":
+							r.name = ListMeetingTypesOperation
+							r.summary = ""
+							r.operationID = "listMeetingTypes"
+							r.operationGroup = ""
+							r.pathPattern = "/api/v1/meeting-types"
+							r.args = args
+							r.count = 0
+							return r, true
+						case "POST":
+							r.name = CreateMeetingTypeOperation
+							r.summary = ""
+							r.operationID = "createMeetingType"
+							r.operationGroup = ""
+							r.pathPattern = "/api/v1/meeting-types"
+							r.args = args
+							r.count = 0
+							return r, true
+						default:
+							return
+						}
+					}
+
+				case 'o': // Prefix: "organizer"
+
+					if l := len("organizer"); len(elem) >= l && elem[0:l] == "organizer" {
+						elem = elem[l:]
+					} else {
+						break
+					}
+
+					if len(elem) == 0 {
+						// Leaf node.
+						switch method {
+						case "GET":
+							r.name = GetOrganizerProfileOperation
+							r.summary = ""
+							r.operationID = "getOrganizerProfile"
+							r.operationGroup = ""
+							r.pathPattern = "/api/v1/organizer"
+							r.args = args
+							r.count = 0
+							return r, true
+						default:
+							return
+						}
+					}
+
 				}
 
 			case 'h': // Prefix: "healthz"

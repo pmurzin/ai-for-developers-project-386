@@ -61,7 +61,45 @@ func (s *ApiErrorStatusCode) SetResponse(val ApiError) {
 	s.Response = val
 }
 
-func (*ApiErrorStatusCode) listMeetingTypesRes() {}
+func (*ApiErrorStatusCode) createMeetingTypeRes() {}
+func (*ApiErrorStatusCode) listMeetingTypesRes()  {}
+
+// Ref: #/components/schemas/CreateMeetingTypeRequest
+type CreateMeetingTypeRequest struct {
+	Title           string `json:"title"`
+	Description     string `json:"description"`
+	DurationMinutes int32  `json:"durationMinutes"`
+}
+
+// GetTitle returns the value of Title.
+func (s *CreateMeetingTypeRequest) GetTitle() string {
+	return s.Title
+}
+
+// GetDescription returns the value of Description.
+func (s *CreateMeetingTypeRequest) GetDescription() string {
+	return s.Description
+}
+
+// GetDurationMinutes returns the value of DurationMinutes.
+func (s *CreateMeetingTypeRequest) GetDurationMinutes() int32 {
+	return s.DurationMinutes
+}
+
+// SetTitle sets the value of Title.
+func (s *CreateMeetingTypeRequest) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetDescription sets the value of Description.
+func (s *CreateMeetingTypeRequest) SetDescription(val string) {
+	s.Description = val
+}
+
+// SetDurationMinutes sets the value of DurationMinutes.
+func (s *CreateMeetingTypeRequest) SetDurationMinutes(val int32) {
+	s.DurationMinutes = val
+}
 
 // Ref: #/components/schemas/ErrorCode
 type ErrorCode string
@@ -241,6 +279,8 @@ func (s *MeetingType) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
+func (*MeetingType) createMeetingTypeRes() {}
+
 // Ref: #/components/schemas/MeetingTypeList
 type MeetingTypeList struct {
 	Items []MeetingType `json:"items"`
@@ -257,3 +297,106 @@ func (s *MeetingTypeList) SetItems(val []MeetingType) {
 }
 
 func (*MeetingTypeList) listMeetingTypesRes() {}
+
+// Ref: #/components/schemas/OrganizerProfile
+type OrganizerProfile struct {
+	Timezone            string  `json:"timezone"`
+	WorkingDays         []int32 `json:"workingDays"`
+	WorkStart           string  `json:"workStart"`
+	WorkEnd             string  `json:"workEnd"`
+	SlotStepMinutes     int32   `json:"slotStepMinutes"`
+	WindowDays          int32   `json:"windowDays"`
+	MinDurationMinutes  int32   `json:"minDurationMinutes"`
+	MaxDurationMinutes  int32   `json:"maxDurationMinutes"`
+	DurationStepMinutes int32   `json:"durationStepMinutes"`
+}
+
+// GetTimezone returns the value of Timezone.
+func (s *OrganizerProfile) GetTimezone() string {
+	return s.Timezone
+}
+
+// GetWorkingDays returns the value of WorkingDays.
+func (s *OrganizerProfile) GetWorkingDays() []int32 {
+	return s.WorkingDays
+}
+
+// GetWorkStart returns the value of WorkStart.
+func (s *OrganizerProfile) GetWorkStart() string {
+	return s.WorkStart
+}
+
+// GetWorkEnd returns the value of WorkEnd.
+func (s *OrganizerProfile) GetWorkEnd() string {
+	return s.WorkEnd
+}
+
+// GetSlotStepMinutes returns the value of SlotStepMinutes.
+func (s *OrganizerProfile) GetSlotStepMinutes() int32 {
+	return s.SlotStepMinutes
+}
+
+// GetWindowDays returns the value of WindowDays.
+func (s *OrganizerProfile) GetWindowDays() int32 {
+	return s.WindowDays
+}
+
+// GetMinDurationMinutes returns the value of MinDurationMinutes.
+func (s *OrganizerProfile) GetMinDurationMinutes() int32 {
+	return s.MinDurationMinutes
+}
+
+// GetMaxDurationMinutes returns the value of MaxDurationMinutes.
+func (s *OrganizerProfile) GetMaxDurationMinutes() int32 {
+	return s.MaxDurationMinutes
+}
+
+// GetDurationStepMinutes returns the value of DurationStepMinutes.
+func (s *OrganizerProfile) GetDurationStepMinutes() int32 {
+	return s.DurationStepMinutes
+}
+
+// SetTimezone sets the value of Timezone.
+func (s *OrganizerProfile) SetTimezone(val string) {
+	s.Timezone = val
+}
+
+// SetWorkingDays sets the value of WorkingDays.
+func (s *OrganizerProfile) SetWorkingDays(val []int32) {
+	s.WorkingDays = val
+}
+
+// SetWorkStart sets the value of WorkStart.
+func (s *OrganizerProfile) SetWorkStart(val string) {
+	s.WorkStart = val
+}
+
+// SetWorkEnd sets the value of WorkEnd.
+func (s *OrganizerProfile) SetWorkEnd(val string) {
+	s.WorkEnd = val
+}
+
+// SetSlotStepMinutes sets the value of SlotStepMinutes.
+func (s *OrganizerProfile) SetSlotStepMinutes(val int32) {
+	s.SlotStepMinutes = val
+}
+
+// SetWindowDays sets the value of WindowDays.
+func (s *OrganizerProfile) SetWindowDays(val int32) {
+	s.WindowDays = val
+}
+
+// SetMinDurationMinutes sets the value of MinDurationMinutes.
+func (s *OrganizerProfile) SetMinDurationMinutes(val int32) {
+	s.MinDurationMinutes = val
+}
+
+// SetMaxDurationMinutes sets the value of MaxDurationMinutes.
+func (s *OrganizerProfile) SetMaxDurationMinutes(val int32) {
+	s.MaxDurationMinutes = val
+}
+
+// SetDurationStepMinutes sets the value of DurationStepMinutes.
+func (s *OrganizerProfile) SetDurationStepMinutes(val int32) {
+	s.DurationStepMinutes = val
+}

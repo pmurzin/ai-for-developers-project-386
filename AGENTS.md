@@ -28,14 +28,15 @@ Dev-процессы: `mise daemons status`, `mise daemons logs api`, `mise daem
 
 ## Структура
 
-- `api/*.tsp` — единственный источник правды по API (TypeSpec); сейчас в контракте `GET /healthz` и `GET /api/v1/meeting-types`.
+- `api/*.tsp` — единственный источник правды по API (TypeSpec); сейчас в контракте `GET /healthz`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`.
 - `openapi/openapi.yaml` — сгенерированная OpenAPI-спецификация.
 - `internal/api/generated/` — сгенерированный ogen-сервер; `internal/api/handlers/` — реализация `api.Handler`.
-- `internal/app/` — сборка `http.ServeMux`, статика, SPA-fallback и smoke-тесты.
+- `internal/domain/` — доменные модели, `DefaultCalendarParams`, `Clock` и валидация; `internal/store/` — in-memory хранилище под `sync.RWMutex`.
+- `internal/app/` — сборка `http.ServeMux`, статика, SPA-fallback и integration-тесты через `httptest` и сгенерированный ogen-клиент.
 - `cmd/server/main.go` — точка входа; `internal/web/` — `//go:embed all:dist` для статики.
 - `web/src/` — React + TypeScript + Vite + Mantine; `web/src/api/generated/` — сгенерированный hey-api SDK.
 - `mise.toml` / `mise.lock` — инструменты, daemons и задачи; `hk.pkl` — Git-хуки; `.github/workflows/ci.yml` — CI.
-- Остальные бизнес-эндпоинты, слоты, брони и кабинет организатора из README — следующие шаги, а не текущий срез.
+- Слоты, брони, вкладка «Предстоящие встречи», `/docs` и демо из README — следующие шаги, а не текущий срез.
 
 ## Правила
 

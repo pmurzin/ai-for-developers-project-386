@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/pmurzin/ai-for-developers-project-386/compare/v1.0.0...v1.1.0) (2026-12-21)
+
+
+### Features
+
+* **deploy:** add PORT-aware Docker healthcheck and Railway MCP deploy ([#27](https://github.com/pmurzin/ai-for-developers-project-386/issues/27)) ([dd9161a](https://github.com/pmurzin/ai-for-developers-project-386/commit/dd9161a24e3a911dafea6f511e10858398ffe482))
+
 ## 1.0.0 (2026-12-20)
 
 

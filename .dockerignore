@@ -7,5 +7,14 @@ internal/web/dist
 bin
 coverage
 .vitest
-.DS_Store
 mise.local.toml
+.env
+.env.*
+!.env.example
+.opencode
+.render
+.railway
+opencode.local.*
+test-results
+playwright-report
+.DS_Store

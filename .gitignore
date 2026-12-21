@@ -22,5 +22,11 @@ blob-report/
 !.env.example
 mise.local.toml
 
+# Local agent configs and deploy credentials (OAuth tokens live outside the repo)
+.opencode/
+.render/
+.railway/
+opencode.local.*
+
 # OS
 .DS_Store

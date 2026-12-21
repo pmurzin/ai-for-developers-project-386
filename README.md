@@ -6,7 +6,17 @@
 
 Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
 
-> **Статус:** реализован полный функционал MVP: Go-сервер со встроенным React/Mantine-фронтендом, `GET /healthz`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST|GET /api/v1/bookings`, кабинет организатора `/organizer` с созданием типов встреч и вкладкой «Предстоящие встречи», мастер `/book` из шагов «Тип встречи» → «Дата и время» → «Данные гостя» → «Подтверждение» с выбором слота в 14-дневном окне UTC, пустыми состояниями и обработкой конфликта `409`, Swagger UI на `/docs` и `/openapi.yaml` из встроенной копии спецификации, сквозная генерация OpenAPI/Go/TypeScript SDK, тесты Go и Vitest, браузерный E2E Playwright против настоящего сервера, линтеры, mise, hk, CI и демо-запись.
+> **Статус:** реализован полный функционал MVP: Go-сервер со встроенным React/Mantine-фронтендом, `GET /healthz`, `GET /api/v1/organizer`, `GET|POST /api/v1/meeting-types`, `GET /api/v1/meeting-types/{meetingTypeId}/slots`, `POST|GET /api/v1/bookings`, кабинет организатора `/organizer` с созданием типов встреч и вкладкой «Предстоящие встречи», мастер `/book` из шагов «Тип встречи» → «Дата и время» → «Данные гостя» → «Подтверждение» с выбором слота в 14-дневном окне UTC, пустыми состояниями и обработкой конфликта `409`, Swagger UI на `/docs` и `/openapi.yaml` из встроенной копии спецификации, сквозная генерация OpenAPI/Go/TypeScript SDK, тесты Go и Vitest, браузерный E2E Playwright против настоящего сервера, линтеры, mise, hk, CI, Docker-образ и публичный деплой на Railway.
+
+## Публичный доступ
+
+Приложение задеплоено на Railway из `Dockerfile`: **https://booking-calendar-production-52689f2b.up.railway.app**
+
+- сервис автоматически запускается в контейнере и слушает порт из переменной `PORT`, которую передаёт Railway;
+- **данные хранятся только в памяти процесса и сбрасываются при перезапуске контейнера, остановке/паузе сервиса или редеплое.** После перезапуска типы встреч и брони нужно создать заново;
+- внешней базы данных, volumes и других обязательных зависимостей у контейнера нет.
+
+Render вернул `402 Payment information is required` при создании бесплатного web service, поэтому по условию задачи использован fallback на Railway. Подробности подключения MCP и деплоя — в разделе [«Деплой на Railway и MCP»](#деплой-на-railway-и-mcp).
 
 ## О проекте
 
@@ -311,6 +321,7 @@ mise run api:check
 ├── .golangci.yml
 ├── Dockerfile
 ├── compose.yaml
+├── opencode.json           # проектная MCP-конфигурация Railway (OAuth, без секретов в файле)
 ├── ogen.yaml
 ├── openapi-ts.config.ts
 ├── package.json
@@ -406,10 +417,10 @@ mise run fix       # автоисправления через hk
 
 | Переменная | По умолчанию | Назначение |
 |---|---|---|
-| `PORT` | `8080` | Порт HTTP-сервера |
+| `PORT` | `8080` | Порт HTTP-сервера; в контейнере на Railway используется переданное значение |
 | `LOG_LEVEL` | `info` | Уровень логирования |
 
-Других обязательных переменных нет: параметры календаря фиксированы в спецификации.
+Других обязательных переменных нет: параметры календаря фиксированы в спецификации. MCP Railway авторизуется через OAuth в браузере, токены хранятся вне репозитория.
 
 ## Docker
 
@@ -424,8 +435,8 @@ mise run fix       # автоисправления через hk
 Особенности:
 
 - Фронтенд встраивается в бинарник через `//go:embed`, отдельный web-сервер не нужен.
-- Контейнер слушает порт `8080`.
-- Настроен `HEALTHCHECK` на `GET /healthz`.
+- Контейнер слушает порт из `PORT` (по умолчанию `8080`), поэтому одинаково работает локально, в проверке и на Railway.
+- Настроен `HEALTHCHECK` на `GET /healthz` по тому же `PORT`.
 - Нет volumes и внешней БД: данные живут в памяти процесса.
 - Перезапуск контейнера сбрасывает все типы встреч и брони.
 
@@ -435,17 +446,43 @@ mise run fix       # автоисправления через hk
 mise run docker:smoke
 ```
 
-Команда собирает образ, запускает контейнер на свободном локальном порту, проверяет `GET /healthz`, наличие SPA на `/`, Swagger UI на `/docs` и спецификацию на `/openapi.yaml`, затем останавливает контейнер. Вручную:
+Команда собирает образ, запускает контейнер с нестандартным `PORT=10000` и свободным локальным портом, проверяет `GET /healthz`, наличие SPA на `/`, Swagger UI на `/docs`, спецификацию на `/openapi.yaml` и статус Docker `healthy`, затем останавливает контейнер. Вручную:
 
 ```bash
 docker build -t booking-calendar .
-docker run -d --name booking-calendar -p 8080:8080 booking-calendar
-curl -fsS http://localhost:8080/healthz
-curl -fsS http://localhost:8080/ | grep 'id="root"'
-curl -fsS http://localhost:8080/docs | grep SwaggerUIBundle
-curl -fsS http://localhost:8080/openapi.yaml | grep 'openapi:'
+docker run -d --name booking-calendar -e PORT=10000 -p 10000:10000 booking-calendar
+curl -fsS http://localhost:10000/healthz
+curl -fsS http://localhost:10000/ | grep 'id="root"'
+curl -fsS http://localhost:10000/docs | grep SwaggerUIBundle
+curl -fsS http://localhost:10000/openapi.yaml | grep 'openapi:'
 docker rm -f booking-calendar
 ```
+
+## Деплой на Railway и MCP
+
+Сервис на Railway создан из этого репозитория с runtime Docker (сборка по `Dockerfile`, public domain, health check `/healthz`). Railway сам передаёт `PORT` в контейнер; приложение слушает его без дополнительных настроек. Редеплой выполняется через Railway MCP, Railway CLI (`railway up`) или push в подключённую ветку, если включён auto-deploy.
+
+### Подключение Railway MCP
+
+В репозитории лежит безопасная проектная конфигурация `opencode.json`: MCP-сервер `railway` направлен на `https://mcp.railway.com`, авторизация проходит через OAuth в браузере. Ключей, OAuth-токенов и других секретов в файле и в истории репозитория нет, а токены сессии OpenCode хранит вне проекта.
+
+1. Запустите авторизацию и завершите вход в браузере:
+
+   ```bash
+   opencode mcp auth railway
+   ```
+
+   Либо откройте `/mcps` в OpenCode, выберите `railway` и нажмите авторизацию. При входе через OAuth данные сессии в Git не попадают.
+2. Проверьте подключение:
+
+   ```bash
+   opencode mcp list
+   ```
+
+   В списке должен быть `railway` в состоянии `connected`.
+3. Попросите агента выбрать проект/сервис Railway и задеплоить репозиторий, например: «задеплой этот проект на Railway» или «покажи логи сервиса». Для ручного обновления используйте push в `main` или попросите агента выполнить redeploy через MCP.
+
+Локальные файлы с ключами и токенами (`.env*`, `.opencode/`, `.render/`, `.railway/`, `opencode.local.*`) исключены в `.gitignore` и `.dockerignore`; если секрет случайно попал в файл или коммит — отзовите его и выпустите новый.
 
 ## Тесты и проверки
 

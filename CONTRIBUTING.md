@@ -48,7 +48,7 @@ Vite проксирует `/api`, `/docs`, `/openapi.yaml` и `/healthz` на `h
 | `mise run fix` | Автоматические исправления через `hk` (проверьте `git diff`) |
 | `mise run api:generate` | TypeSpec → OpenAPI → Go-сервер и TypeScript SDK |
 | `mise run api:check` | Перегенерирует артефакты и падает, если есть diff или новые файлы |
-| `mise run docker:smoke` | Собирает образ, запускает контейнер и проверяет `/healthz`, `/`, `/docs` и `/openapi.yaml` |
+| `mise run docker:smoke` | Собирает образ, запускает контейнер с `PORT=10000` и проверяет `/healthz`, `/`, `/docs`, `/openapi.yaml` и Docker healthcheck |
 | `mise run hooks:install` | Устанавливает Git-хуки `hk` (`hk install --mise`) |
 
 `mise run check` — обязательная проверка перед завершением задачи. Она же запускается в CI на каждый push.

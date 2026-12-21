@@ -139,14 +139,15 @@ description = "Build the Docker image"
 run = "docker build -t booking-calendar ."
 
 [tasks."docker:smoke"]
-description = "Build the image and smoke-test the container"
+description = "Build the image and smoke-test the container with a custom PORT"
 run = """
-#!/usr/bin/env bash
+{% raw %}#!/usr/bin/env bash
 set -euo pipefail
 docker build -t booking-calendar .
-cid="$(docker run -d --rm -p 127.0.0.1::8080 booking-calendar)"
+container_port=10000
+cid="$(docker run -d --rm -e PORT="${container_port}" -p "127.0.0.1::${container_port}" booking-calendar)"
 trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
-port="$(docker port "$cid" 8080/tcp | head -n 1)"
+port="$(docker port "$cid" "${container_port}/tcp" | head -n 1)"
 port="${port##*:}"
 for _ in $(seq 1 30); do
   if curl -fsS "http://127.0.0.1:${port}/healthz" >/dev/null 2>&1; then
@@ -159,5 +160,18 @@ printf '\\n'
 curl -fsS "http://127.0.0.1:${port}/" | grep -q 'id="root"'
 curl -fsS "http://127.0.0.1:${port}/docs" | grep -q 'SwaggerUIBundle'
 curl -fsS "http://127.0.0.1:${port}/openapi.yaml" | grep -q 'openapi:'
-echo "Docker smoke test passed"
-"""
+health=""
+for _ in $(seq 1 30); do
+  health="$(docker inspect --format '{{.State.Health.Status}}' "$cid" 2>/dev/null || true)"
+  if [ "$health" = "healthy" ]; then
+    break
+  fi
+  sleep 1
+done
+if [ "$health" != "healthy" ]; then
+  echo "Container healthcheck failed: ${health:-unknown}" >&2
+  docker inspect --format '{{json .State.Health}}' "$cid" >&2 || true
+  exit 1
+fi
+echo "Docker smoke test passed on PORT=${container_port}"
+{% endraw %}"""
